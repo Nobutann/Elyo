@@ -44,3 +44,14 @@ export function paybackMonths(input: PaybackInput): number | null {
   if (monthlyBalance <= 0) return null;
     return capex / monthlyBalance;
 }
+
+export type MaxInvestmentInput = {
+  monthlyBalance: number;
+  targetMonths: number;
+};
+
+export function maxInvestment(input: MaxInvestmentInput): number {
+  const { monthlyBalance, targetMonths } = input;
+  if (monthlyBalance <= 0) return 0;
+  return monthlyBalance * targetMonths;
+}

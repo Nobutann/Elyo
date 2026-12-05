@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -97,5 +97,23 @@ describe("paybackMonths", () => {
 
   it("returns null when the balance is zero", () => {
     expect(paybackMonths({ capex: 24000, monthlyBalance: 0 })).toBeNull();
+  });
+});
+
+describe("maxInvestment", () => {
+  it("is R$ 12,456 for R$ 346/month and a 36-month target", () => {
+    expect(maxInvestment({ monthlyBalance: 346, targetMonths: 36 })).toBeCloseTo(12456, 2);
+  });
+
+  it("is R$ 30,600 for R$ 850/month and a 36-month target", () => {
+    expect(maxInvestment({ monthlyBalance: 850, targetMonths: 36 })).toBeCloseTo(30600, 2);
+  });
+
+  it("is 0 when the balance is negative", () => {
+    expect(maxInvestment({ monthlyBalance: -158, targetMonths: 36 })).toBe(0);
+  });
+
+  it("is 0 when the balance is zero", () => {
+    expect(maxInvestment({ monthlyBalance: 0, targetMonths: 36 })).toBe(0);
   });
 });
