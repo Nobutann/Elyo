@@ -33,3 +33,14 @@ export function monthlyBalance(input: MonthlyBalanceInput): number {
   const { sessionsPerDay, daysOpen, margin, fixedCosts, lostParkingMargin } = input;
   return sessionsPerDay * daysOpen * margin - fixedCosts - lostParkingMargin;
 }
+
+export type PaybackInput = {
+  capex: number;
+  monthlyBalance: number;
+};
+
+export function paybackMonths(input: PaybackInput): number | null {
+  const { capex, monthlyBalance } = input;
+  if (monthlyBalance <= 0) return null;
+    return capex / monthlyBalance;
+}

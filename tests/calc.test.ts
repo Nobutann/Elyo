@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -75,5 +75,27 @@ describe("monthlyBalance", () => {
       lostParkingMargin: 300,
     });
     expect(result).toBeCloseTo(46, 2);
+  });
+});
+
+describe("paybackMonths", () => {
+  it("is 69.4 months for R$ 24k and R$ 346/month", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: 346 })).toBeCloseTo(69.4, 1);
+  });
+
+  it("is 21.8 months for R$ 24k and R$ 1,102/month", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: 1102 })).toBeCloseTo(21.8, 1);
+  });
+
+  it("is 49.9 months for R$ 42k and R$ 842/month", () => {
+    expect(paybackMonths({ capex: 42000, monthlyBalance: 842 })).toBeCloseTo(49.9, 1);
+  });
+
+  it("returns null when the balance is negative", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: -158 })).toBeNull();
+  });
+
+  it("returns null when the balance is zero", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: 0 })).toBeNull();
   });
 });
