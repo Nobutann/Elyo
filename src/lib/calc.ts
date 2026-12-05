@@ -9,3 +9,27 @@ export function marginPerSession(input: MarginInput): number {
   const { kwhPerSession, pricePerKwh, energyCostPerKwh, variableFeePerKwh } = input;
   return kwhPerSession * (pricePerKwh - energyCostPerKwh - variableFeePerKwh);
 }
+
+export type FixedCostsInput = {
+  points: number;
+  perSite: number;
+  perPoint: number;
+};
+
+export function fixedCosts(input: FixedCostsInput): number {
+  const { points, perSite, perPoint } = input;
+  return perSite + points * perPoint;
+}
+
+export type MonthlyBalanceInput = {
+  sessionsPerDay: number;
+  daysOpen: number;
+  margin: number;
+  fixedCosts: number;
+  lostParkingMargin: number;
+};
+
+export function monthlyBalance(input: MonthlyBalanceInput): number {
+  const { sessionsPerDay, daysOpen, margin, fixedCosts, lostParkingMargin } = input;
+  return sessionsPerDay * daysOpen * margin - fixedCosts - lostParkingMargin;
+}
