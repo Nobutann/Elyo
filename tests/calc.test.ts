@@ -1,0 +1,212 @@
+import { describe, it, expect } from "vitest";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, } from "@/lib/calc";
+
+describe("marginPerSession", () => {
+  it("returns R$ 8.40 for the study's base assumptions", () => {
+    const result = marginPerSession({
+      kwhPerSession: 12,
+      pricePerKwh: 1.8,
+      energyCostPerKwh: 1.0,
+      variableFeePerKwh: 0.1,
+    });
+    expect(result).toBeCloseTo(8.4, 2);
+  });
+
+  it("is negative when price does not cover energy and fees", () => {
+    const result = marginPerSession({
+      kwhPerSession: 12,
+      pricePerKwh: 1.0,
+      energyCostPerKwh: 1.0,
+      variableFeePerKwh: 0.1,
+    });
+    expect(result).toBeLessThan(0);
+  });
+});
+
+describe("fixedCosts", () => {
+  it("is R$ 410 for 2 points (150 per site + 130 per point)", () => {
+    expect(
+      fixedCosts({ points: 2, perSite: 150, perPoint: 130 }),
+    ).toBe(410);
+  });
+
+  it("is R$ 670 for 4 points", () => {
+    expect(
+      fixedCosts({ points: 4, perSite: 150, perPoint: 130 }),
+    ).toBe(670);
+  });
+});
+
+describe("monthlyBalance", () => {
+  const base = { margin: 8.4, daysOpen: 30, lostParkingMargin: 0 };
+
+  it("is R$ 346 for 2 points and 3 sessions/day", () => {
+    const result = monthlyBalance({
+      ...base,
+      sessionsPerDay: 3,
+      fixedCosts: 410,
+    });
+    expect(result).toBeCloseTo(346, 2);
+  });
+
+  it("is R$ 842 for 4 points and 6 sessions/day", () => {
+    const result = monthlyBalance({
+      ...base,
+      sessionsPerDay: 6,
+      fixedCosts: 670,
+    });
+    expect(result).toBeCloseTo(842, 2);
+  });
+
+  it("is -R$ 158 for 2 points and 1 session/day", () => {
+    const result = monthlyBalance({
+      ...base,
+      sessionsPerDay: 1,
+      fixedCosts: 410,
+    });
+    expect(result).toBeCloseTo(-158, 2);
+  });
+
+  it("drops to R$ 46 when R$ 300/month of parking margin is lost", () => {
+    const result = monthlyBalance({
+      ...base,
+      sessionsPerDay: 3,
+      fixedCosts: 410,
+      lostParkingMargin: 300,
+    });
+    expect(result).toBeCloseTo(46, 2);
+  });
+});
+
+describe("paybackMonths", () => {
+  it("is 69.4 months for R$ 24k and R$ 346/month", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: 346 })).toBeCloseTo(69.4, 1);
+  });
+
+  it("is 21.8 months for R$ 24k and R$ 1,102/month", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: 1102 })).toBeCloseTo(21.8, 1);
+  });
+
+  it("is 49.9 months for R$ 42k and R$ 842/month", () => {
+    expect(paybackMonths({ capex: 42000, monthlyBalance: 842 })).toBeCloseTo(49.9, 1);
+  });
+
+  it("returns null when the balance is negative", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: -158 })).toBeNull();
+  });
+
+  it("returns null when the balance is zero", () => {
+    expect(paybackMonths({ capex: 24000, monthlyBalance: 0 })).toBeNull();
+  });
+});
+
+describe("maxInvestment", () => {
+  it("is R$ 12,456 for R$ 346/month and a 36-month target", () => {
+    expect(maxInvestment({ monthlyBalance: 346, targetMonths: 36 })).toBeCloseTo(12456, 2);
+  });
+
+  it("is R$ 30,600 for R$ 850/month and a 36-month target", () => {
+    expect(maxInvestment({ monthlyBalance: 850, targetMonths: 36 })).toBeCloseTo(30600, 2);
+  });
+
+  it("is 0 when the balance is negative", () => {
+    expect(maxInvestment({ monthlyBalance: -158, targetMonths: 36 })).toBe(0);
+  });
+
+  it("is 0 when the balance is zero", () => {
+    expect(maxInvestment({ monthlyBalance: 0, targetMonths: 36 })).toBe(0);
+  });
+});
+
+describe("sessionsPerDayForTarget", () => {
+  const base = { margin: 8.4, daysOpen: 30, lostParkingMargin: 0 };
+
+  it("is 4.27 for 2 points and a 36-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 410,
+      capex: 24000,
+      targetMonths: 36,
+    });
+    expect(result).toBeCloseTo(4.27, 2);
+  });
+
+  it("is 5.60 for a 24-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 410,
+      capex: 24000,
+      targetMonths: 24,
+    });
+    expect(result).toBeCloseTo(5.6, 2);
+  });
+
+  it("is 3.21 for a 60-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 410,
+      capex: 24000,
+      targetMonths: 60,
+    });
+    expect(result).toBeCloseTo(3.21, 2);
+  });
+
+  it("is 1.63 at operational break-even (no capex)", () => {
+    const result = sessionsPerDayForTarget({ ...base, fixedCosts: 410 });
+    expect(result).toBeCloseTo(1.63, 2);
+  });
+
+  it("is 7.29 for 4 points and a 36-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 670,
+      capex: 42000,
+      targetMonths: 36,
+    });
+    expect(result).toBeCloseTo(7.29, 2);
+  });
+});
+
+describe("baseCapex", () => {
+  it("follows R$ 6k + R$ 9k per point", () => {
+    expect(baseCapex(2)).toBe(24000);
+    expect(baseCapex(4)).toBe(42000);
+    expect(baseCapex(8)).toBe(78000);
+    expect(baseCapex(10)).toBe(96000);
+  });
+});
+
+describe("simulateScenario", () => {
+  const assumptions = {
+    kwhPerSession: 12,
+    pricePerKwh: 1.8,
+    energyCostPerKwh: 1.0,
+    variableFeePerKwh: 0.1,
+    daysOpen: 30,
+    fixedPerSite: 150,
+    fixedPerPoint: 130,
+    lostParkingMargin: 0,
+  };
+
+  const cases = [
+    { points: 2, sessionsPerPoint: 0.5, balance: -158, payback: null },
+    { points: 2, sessionsPerPoint: 1.5, balance: 346, payback: 69.4 },
+    { points: 2, sessionsPerPoint: 3, balance: 1102, payback: 21.8 },
+    { points: 4, sessionsPerPoint: 1.5, balance: 842, payback: 49.9 },
+    { points: 8, sessionsPerPoint: 1.5, balance: 1834, payback: 42.5 },
+    { points: 10, sessionsPerPoint: 3, balance: 6110, payback: 15.7 },
+  ];
+
+  it.each(cases)(
+    "$points points at $sessionsPerPoint sessions/point/day",
+    ({ points, sessionsPerPoint, balance, payback }) => {
+      const result = simulateScenario({ ...assumptions, points, sessionsPerPoint });
+      expect(result.monthlyBalance).toBeCloseTo(balance, 0);
+      if (payback === null) {
+        expect(result.paybackMonths).toBeNull();
+      } else {
+        expect(result.paybackMonths).toBeCloseTo(payback, 1);
+      }
+    },
+  );
+});
