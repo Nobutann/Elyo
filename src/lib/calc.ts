@@ -55,3 +55,19 @@ export function maxInvestment(input: MaxInvestmentInput): number {
   if (monthlyBalance <= 0) return 0;
   return monthlyBalance * targetMonths;
 }
+
+export type SessionsForTargetInput = {
+  fixedCosts: number;
+  lostParkingMargin: number;
+  margin: number;
+  daysOpen: number;
+  capex?: number;
+  targetMonths?: number;
+};
+
+export function sessionsPerDayForTarget(input: SessionsForTargetInput): number {
+  const { fixedCosts, lostParkingMargin, margin, daysOpen, capex, targetMonths } = input;
+  const capitalPerMonth =
+    capex !== undefined && targetMonths !== undefined ? capex / targetMonths : 0;
+  return (fixedCosts + lostParkingMargin + capitalPerMonth) / (margin * daysOpen);
+}

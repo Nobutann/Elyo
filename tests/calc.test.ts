@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -115,5 +115,54 @@ describe("maxInvestment", () => {
 
   it("is 0 when the balance is zero", () => {
     expect(maxInvestment({ monthlyBalance: 0, targetMonths: 36 })).toBe(0);
+  });
+});
+
+describe("sessionsPerDayForTarget", () => {
+  const base = { margin: 8.4, daysOpen: 30, lostParkingMargin: 0 };
+
+  it("is 4.27 for 2 points and a 36-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 410,
+      capex: 24000,
+      targetMonths: 36,
+    });
+    expect(result).toBeCloseTo(4.27, 2);
+  });
+
+  it("is 5.60 for a 24-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 410,
+      capex: 24000,
+      targetMonths: 24,
+    });
+    expect(result).toBeCloseTo(5.6, 2);
+  });
+
+  it("is 3.21 for a 60-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 410,
+      capex: 24000,
+      targetMonths: 60,
+    });
+    expect(result).toBeCloseTo(3.21, 2);
+  });
+
+  it("is 1.63 at operational break-even (no capex)", () => {
+    const result = sessionsPerDayForTarget({ ...base, fixedCosts: 410 });
+    expect(result).toBeCloseTo(1.63, 2);
+  });
+
+  it("is 7.29 for 4 points and a 36-month target", () => {
+    const result = sessionsPerDayForTarget({
+      ...base,
+      fixedCosts: 670,
+      capex: 42000,
+      targetMonths: 36,
+    });
+    expect(result).toBeCloseTo(7.29, 2);
   });
 });
