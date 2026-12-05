@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -165,4 +165,48 @@ describe("sessionsPerDayForTarget", () => {
     });
     expect(result).toBeCloseTo(7.29, 2);
   });
+});
+
+describe("baseCapex", () => {
+  it("follows R$ 6k + R$ 9k per point", () => {
+    expect(baseCapex(2)).toBe(24000);
+    expect(baseCapex(4)).toBe(42000);
+    expect(baseCapex(8)).toBe(78000);
+    expect(baseCapex(10)).toBe(96000);
+  });
+});
+
+describe("simulateScenario", () => {
+  const assumptions = {
+    kwhPerSession: 12,
+    pricePerKwh: 1.8,
+    energyCostPerKwh: 1.0,
+    variableFeePerKwh: 0.1,
+    daysOpen: 30,
+    fixedPerSite: 150,
+    fixedPerPoint: 130,
+    lostParkingMargin: 0,
+  };
+
+  const cases = [
+    { points: 2, sessionsPerPoint: 0.5, balance: -158, payback: null },
+    { points: 2, sessionsPerPoint: 1.5, balance: 346, payback: 69.4 },
+    { points: 2, sessionsPerPoint: 3, balance: 1102, payback: 21.8 },
+    { points: 4, sessionsPerPoint: 1.5, balance: 842, payback: 49.9 },
+    { points: 8, sessionsPerPoint: 1.5, balance: 1834, payback: 42.5 },
+    { points: 10, sessionsPerPoint: 3, balance: 6110, payback: 15.7 },
+  ];
+
+  it.each(cases)(
+    "$points points at $sessionsPerPoint sessions/point/day",
+    ({ points, sessionsPerPoint, balance, payback }) => {
+      const result = simulateScenario({ ...assumptions, points, sessionsPerPoint });
+      expect(result.monthlyBalance).toBeCloseTo(balance, 0);
+      if (payback === null) {
+        expect(result.paybackMonths).toBeNull();
+      } else {
+        expect(result.paybackMonths).toBeCloseTo(payback, 1);
+      }
+    },
+  );
 });

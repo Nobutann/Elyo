@@ -71,3 +71,56 @@ export function sessionsPerDayForTarget(input: SessionsForTargetInput): number {
     capex !== undefined && targetMonths !== undefined ? capex / targetMonths : 0;
   return (fixedCosts + lostParkingMargin + capitalPerMonth) / (margin * daysOpen);
 }
+
+export function baseCapex(points: number): number {
+  return 6000 + 9000 * points;
+}
+
+export type ScenarioInput = {
+  points: number;
+  sessionsPerPoint: number;
+  kwhPerSession: number;
+  pricePerKwh: number;
+  energyCostPerKwh: number;
+  variableFeePerKwh: number;
+  daysOpen: number;
+  fixedPerSite: number;
+  fixedPerPoint: number;
+  lostParkingMargin: number;
+  capex?: number;
+};
+
+export type ScenarioResult = {
+  sessionsPerDay: number;
+  margin: number;
+  fixedCosts: number;
+  capex: number;
+  monthlyBalance: number;
+  paybackMonths: number | null;
+};
+
+export function simulateScenario(input: ScenarioInput): ScenarioResult {
+  const sessionsPerDay = input.points * input.sessionsPerPoint;
+  const margin = marginPerSession(input);
+  const fixed = fixedCosts({
+    points: input.points,
+    perSite: input.fixedPerSite,
+    perPoint: input.fixedPerPoint,
+  });
+  const capex = input.capex ?? baseCapex(input.points);
+  const balance = monthlyBalance({
+    sessionsPerDay,
+    daysOpen: input.daysOpen,
+    margin,
+    fixedCosts: fixed,
+    lostParkingMargin: input.lostParkingMargin,
+  });
+  return {
+    sessionsPerDay,
+    margin,
+    fixedCosts: fixed,
+    capex,
+    monthlyBalance: balance,
+    paybackMonths: paybackMonths({ capex, monthlyBalance: balance }),
+  };
+}
