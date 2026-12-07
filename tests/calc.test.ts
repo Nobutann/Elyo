@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, powerPerCar, energyPerSession, demandPerDay, servedSessionsPerDay } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulate, powerPerCar, energyPerSession, demandPerDay, servedSessionsPerDay } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -176,39 +176,59 @@ describe("baseCapex", () => {
   });
 });
 
-describe("simulateScenario", () => {
-  const assumptions = {
-    kwhPerSession: 12,
-    pricePerKwh: 1.8,
-    energyCostPerKwh: 1.0,
-    variableFeePerKwh: 0.1,
+describe("simulate (demand funnel)", () => {
+  const yard = {
+    plugInVisitsPerDay: 10,
+    hoursOpen: 12,
+    hoursPerVisit: 2,
     daysOpen: 30,
+    desiredKwh: 12,
+    vehicleKw: 11,
+    pointKw: 7,
+    totalKw: 14,
+    pricePerKwh: 1.8,
+    energyAndFeesPerKwh: 1.1,
     fixedPerSite: 150,
     fixedPerPoint: 130,
     lostParkingMargin: 0,
   };
 
-  const cases = [
-    { points: 2, sessionsPerPoint: 0.5, balance: -158, payback: null },
-    { points: 2, sessionsPerPoint: 1.5, balance: 346, payback: 69.4 },
-    { points: 2, sessionsPerPoint: 3, balance: 1102, payback: 21.8 },
-    { points: 4, sessionsPerPoint: 1.5, balance: 842, payback: 49.9 },
-    { points: 8, sessionsPerPoint: 1.5, balance: 1834, payback: 42.5 },
-    { points: 10, sessionsPerPoint: 3, balance: 6110, payback: 15.7 },
-  ];
+  it.each([
+    { adoption: 0.1, balance: -158, payback: null },
+    { adoption: 0.3, balance: 346, payback: 69.4 },
+    { adoption: 0.6, balance: 1102, payback: 21.8 },
+  ])("2 points at $adoption adoption", ({ adoption, balance, payback }) => {
+    const r = simulate({ ...yard, points: 2, adoption });
+    expect(r.monthlyBalance).toBeCloseTo(balance, 0);
+    if (payback === null) expect(r.paybackMonths).toBeNull();
+    else expect(r.paybackMonths).toBeCloseTo(payback, 1);
+  });
 
-  it.each(cases)(
-    "$points points at $sessionsPerPoint sessions/point/day",
-    ({ points, sessionsPerPoint, balance, payback }) => {
-      const result = simulateScenario({ ...assumptions, points, sessionsPerPoint });
-      expect(result.monthlyBalance).toBeCloseTo(balance, 0);
-      if (payback === null) {
-        expect(result.paybackMonths).toBeNull();
-      } else {
-        expect(result.paybackMonths).toBeCloseTo(payback, 1);
-      }
-    },
-  );
+  it("same demand of 5 sessions/day: 2 points give 850, 4 points give 590", () => {
+    const demand = { ...yard, plugInVisitsPerDay: 25, adoption: 0.2 };
+    expect(simulate({ ...demand, points: 2 }).monthlyBalance).toBeCloseTo(850, 0);
+    expect(
+      simulate({ ...demand, points: 4, totalKw: 28 }).monthlyBalance,
+    ).toBeCloseTo(590, 0);
+  });
+
+  it("4 points on only 14 kW drop to 7 kWh per session and a balance of 65", () => {
+    const demand = { ...yard, plugInVisitsPerDay: 25, adoption: 0.2 };
+    const r = simulate({ ...demand, points: 4 });
+    expect(r.kwhPerSession).toBeCloseTo(7, 2);
+    expect(r.monthlyBalance).toBeCloseTo(65, 0);
+  });
+  
+  it("uses a quoted capex when provided", () => {
+    const r = simulate({ ...yard, points: 2, adoption: 0.3, capex: 30000 });
+    expect(r.capex).toBe(30000);
+    expect(r.paybackMonths).toBeCloseTo(86.7, 1);
+  });
+
+  it("has zero revenue and balance -410 when demand is zero", () => {
+    const r = simulate({ ...yard, points: 2, adoption: 0 });
+    expect(r.monthlyBalance).toBeCloseTo(-410, 0);
+  });
 });
 
 describe("powerPerCar", () => {

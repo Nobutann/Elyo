@@ -76,22 +76,29 @@ export function baseCapex(points: number): number {
   return 6000 + 9000 * points;
 }
 
-export type ScenarioInput = {
+export type SimulateInput = {
   points: number;
-  sessionsPerPoint: number;
-  kwhPerSession: number;
-  pricePerKwh: number;
-  energyCostPerKwh: number;
-  variableFeePerKwh: number;
+  plugInVisitsPerDay: number;
+  adoption: number;
+  hoursOpen: number;
+  hoursPerVisit: number;
   daysOpen: number;
+  desiredKwh: number;
+  vehicleKw: number;
+  pointKw: number;
+  totalKw: number;
+  pricePerKwh: number;
+  energyAndFeesPerKwh: number;
   fixedPerSite: number;
   fixedPerPoint: number;
   lostParkingMargin: number;
   capex?: number;
 };
 
-export type ScenarioResult = {
-  sessionsPerDay: number;
+export type SimulateResult = {
+  demandPerDay: number;
+  servedPerDay: number;
+  kwhPerSession: number;
   margin: number;
   fixedCosts: number;
   capex: number;
@@ -99,9 +106,30 @@ export type ScenarioResult = {
   paybackMonths: number | null;
 };
 
-export function simulateScenario(input: ScenarioInput): ScenarioResult {
-  const sessionsPerDay = input.points * input.sessionsPerPoint;
-  const margin = marginPerSession(input);
+export function simulate(input: SimulateInput): SimulateResult {
+  const demand = demandPerDay(input);
+  const served = servedSessionsPerDay({
+    demand,
+    points: input.points,
+    hoursOpen: input.hoursOpen,
+    hoursPerVisit: input.hoursPerVisit,
+  });
+  const kwh = energyPerSession({
+    desiredKwh: input.desiredKwh,
+    powerPerCarKw: powerPerCar({
+      vehicleKw: input.vehicleKw,
+      pointKw: input.pointKw,
+      totalKw: input.totalKw,
+      simultaneousCars: input.points,
+    }),
+    hoursPerVisit: input.hoursPerVisit,
+  });
+  const margin = marginPerSession({
+    kwhPerSession: kwh,
+    pricePerKwh: input.pricePerKwh,
+    energyCostPerKwh: input.energyAndFeesPerKwh,
+    variableFeePerKwh: 0,
+  });
   const fixed = fixedCosts({
     points: input.points,
     perSite: input.fixedPerSite,
@@ -109,14 +137,16 @@ export function simulateScenario(input: ScenarioInput): ScenarioResult {
   });
   const capex = input.capex ?? baseCapex(input.points);
   const balance = monthlyBalance({
-    sessionsPerDay,
+    sessionsPerDay: served,
     daysOpen: input.daysOpen,
     margin,
     fixedCosts: fixed,
     lostParkingMargin: input.lostParkingMargin,
   });
   return {
-    sessionsPerDay,
+    demandPerDay: demand,
+    servedPerDay: served,
+    kwhPerSession: kwh,
     margin,
     fixedCosts: fixed,
     capex,
