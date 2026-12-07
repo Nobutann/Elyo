@@ -5,7 +5,6 @@ export type RawForm = {
   budget: string;
   targetMonths: string;
   plugInVisitsPerDay: string;
-  adoption: string;
   totalKw: string;
 };
 
@@ -14,7 +13,6 @@ export type ValidForm = {
   budget: number;
   targetMonths: number;
   plugInVisitsPerDay: number | null;
-  adoption: number | null; // fração (0 a 1)
   totalKw: number | null;
 };
 
@@ -38,7 +36,6 @@ const rules: Record<keyof RawForm, Rule> = {
   budget: { required: true, min: 0, minExclusive: true, label: "Informe um valor maior que zero." },
   targetMonths: { required: true, integer: true, min: 1, label: "Informe um número inteiro de meses (mínimo 1)." },
   plugInVisitsPerDay: { required: false, min: 0, label: "Informe um valor maior ou igual a zero." },
-  adoption: { required: false, min: 0, max: 100, label: "Informe um percentual entre 0 e 100." },
   totalKw: { required: false, min: 0, minExclusive: true, label: "Informe uma potência maior que zero." },
 };
 
@@ -82,7 +79,6 @@ export function validateInput(raw: RawForm): ValidationResult {
       budget: values.budget as number,
       targetMonths: values.targetMonths as number,
       plugInVisitsPerDay: values.plugInVisitsPerDay,
-      adoption: values.adoption === null ? null : (values.adoption as number) / 100,
       totalKw: values.totalKw,
     },
   };
