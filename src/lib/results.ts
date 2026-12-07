@@ -1,4 +1,4 @@
-import type { Flag } from "./calc";
+import { evaluateScenario, baseCapex, type EvaluateInput, type EvaluateResult, type Flag } from "./calc";
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -28,4 +28,56 @@ const flagLabels: Record<Flag, string> = {
 
 export function flagLabel(flag: Flag): string {
   return flagLabels[flag];
+}
+
+export function requiredSessionsPerMonth(perDay: number, daysOpen: number): number {
+  // A tolerância evita que ruído de ponto flutuante empurre o resultado para cima.
+  return Math.ceil(perDay * daysOpen - 1e-9);
+}
+
+export function requiredAdoption(
+  sessionsPerMonth: number,
+  visitsPerDay: number | null,
+  daysOpen: number,
+): number | null {
+  if (visitsPerDay === null || visitsPerDay <= 0) return null;
+  return sessionsPerMonth / (visitsPerDay * daysOpen);
+}
+
+export const scales = [2, 4, 8, 10];
+export const adoptionScenarios = [0.1, 0.3, 0.6];
+
+export type ComparisonInput = Omit<EvaluateInput, "points" | "adoption" | "capex">;
+
+export type ScaleComparison = {
+  points: number;
+  capex: number;
+  requiredSessionsPerMonth: number | null;
+  requiredAdoption: number | null;
+  scenarios: { adoption: number; evaluation: EvaluateResult }[];
+};
+
+export function compareScales(input: ComparisonInput): ScaleComparison[] {
+  return scales.map((points) => {
+    const scenarios = adoptionScenarios.map((adoption) => ({
+      adoption,
+      evaluation: evaluateScenario({ ...input, points, adoption }),
+    }));
+
+    const perDay = scenarios[0].evaluation.requiredSessionsPerDay;
+    const perMonth = Number.isFinite(perDay)
+      ? requiredSessionsPerMonth(perDay, input.daysOpen)
+      : null;
+
+    return {
+      points,
+      capex: baseCapex(points),
+      requiredSessionsPerMonth: perMonth,
+      requiredAdoption:
+        perMonth === null
+          ? null
+          : requiredAdoption(perMonth, input.plugInVisitsPerDay, input.daysOpen),
+      scenarios,
+    };
+  });
 }
