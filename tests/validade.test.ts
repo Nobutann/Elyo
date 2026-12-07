@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateInput } from "@/lib/validate";
+import { validateInput, toRawForm } from "@/lib/validate";
 
 const valid = {
   usableSpots: "2",
@@ -70,5 +70,38 @@ describe("validateInput", () => {
     const r = validateInput({ ...valid, budget: "abc" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors.budget).toBeDefined();
+  });
+});
+
+describe("toRawForm", () => {
+  it("converts numbers to text and null to an empty string", () => {
+    expect(
+      toRawForm({
+        usableSpots: 2,
+        budget: 30000,
+        targetMonths: 36,
+        plugInVisitsPerDay: null,
+        totalKw: 14,
+      }),
+    ).toEqual({
+      usableSpots: "2",
+      budget: "30000",
+      targetMonths: "36",
+      plugInVisitsPerDay: "",
+      totalKw: "14",
+    });
+  });
+
+  it("round-trips through validateInput", () => {
+    const value = {
+      usableSpots: 2,
+      budget: 30000,
+      targetMonths: 36,
+      plugInVisitsPerDay: 0,
+      totalKw: null,
+    };
+    const r = validateInput(toRawForm(value));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toEqual(value);
   });
 });
