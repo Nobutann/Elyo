@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { validateInput, type FormErrors, type RawForm } from "@/lib/validate";
-import { evaluateScenario, type EvaluateResult } from "@/lib/calc";
-import { defaultAssumptions } from "@/lib/defaults";
+import { validateInput, type FormErrors, type RawForm, type ValidForm } from "@/lib/validate";
 
 const initial: RawForm = {
   usableSpots: "2",
@@ -53,10 +51,14 @@ function Field({ id, label, hint, value, error, onChange }: FieldProps) {
   );
 }
 
-export default function SimulatorForm() {
+type SimulatorFormProps = {
+  onSubmit: (value: ValidForm) => void;
+  onInvalid: () => void;
+};
+
+export default function SimulatorForm({ onSubmit, onInvalid }: SimulatorFormProps) {
   const [form, setForm] = useState<RawForm>(initial);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [result, setResult] = useState<EvaluateResult | null>(null);
 
   function handleChange(id: keyof RawForm, value: string) {
     setForm((prev) => ({ ...prev, [id]: value }));
@@ -67,23 +69,11 @@ export default function SimulatorForm() {
     const validation = validateInput(form);
     if (!validation.ok) {
       setErrors(validation.errors);
-      setResult(null);
+      onInvalid();
       return;
     }
     setErrors({});
-    const v = validation.value;
-    setResult(
-      evaluateScenario({
-        ...defaultAssumptions,
-        points: 2,
-        plugInVisitsPerDay: v.plugInVisitsPerDay,
-        adoption: v.adoption,
-        totalKw: v.totalKw,
-        budget: v.budget,
-        usableSpots: v.usableSpots,
-        targetMonths: v.targetMonths,
-      }),
-    );
+    onSubmit(validation.value);
   }
 
   return (
@@ -103,13 +93,6 @@ export default function SimulatorForm() {
       </fieldset>
 
       <button type="submit">Simular</button>
-
-      {result && (
-        <section aria-labelledby="result-title">
-          <h2 id="result-title">Resultado bruto (2 pontos)</h2>
-          <pre>{JSON.stringify(result, null, 2)}</pre>
-        </section>
-      )}
     </form>
   );
 }
