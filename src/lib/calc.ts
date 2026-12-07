@@ -147,3 +147,25 @@ export function energyPerSession(input: EnergyPerSessionInput): number {
   const { desiredKwh, powerPerCarKw, hoursPerVisit } = input;
   return Math.min(desiredKwh, powerPerCarKw * hoursPerVisit);
 }
+
+export type DemandInput = {
+  plugInVisitsPerDay: number;
+  adoption: number;
+};
+
+export function demandPerDay(input: DemandInput): number {
+  return input.plugInVisitsPerDay * input.adoption;
+}
+
+export type ServedSessionsInput = {
+  demand: number;
+  points: number;
+  hoursOpen: number;
+  hoursPerVisit: number;
+};
+
+export function servedSessionsPerDay(input: ServedSessionsInput): number {
+  const { demand, points, hoursOpen, hoursPerVisit } = input;
+  const capacity = points * Math.floor(hoursOpen / hoursPerVisit);
+  return Math.min(demand, capacity);
+}

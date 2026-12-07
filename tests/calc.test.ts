@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, powerPerCar, energyPerSession } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, powerPerCar, energyPerSession, demandPerDay, servedSessionsPerDay } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -248,5 +248,36 @@ describe("energyPerSession", () => {
     expect(
       energyPerSession({ desiredKwh: 12, powerPerCarKw: 3.7, hoursPerVisit: 2 }),
     ).toBeCloseTo(7.4, 2);
+  });
+});
+
+describe("demandPerDay", () => {
+  it("is 1, 3 and 6 for 10 visits with 10%, 30% and 60% adoption", () => {
+    expect(demandPerDay({ plugInVisitsPerDay: 10, adoption: 0.1 })).toBeCloseTo(1, 2);
+    expect(demandPerDay({ plugInVisitsPerDay: 10, adoption: 0.3 })).toBeCloseTo(3, 2);
+    expect(demandPerDay({ plugInVisitsPerDay: 10, adoption: 0.6 })).toBeCloseTo(6, 2);
+  });
+
+  it("is 0 when there are no visits", () => {
+    expect(demandPerDay({ plugInVisitsPerDay: 0, adoption: 0.3 })).toBe(0);
+  });
+});
+
+describe("servedSessionsPerDay", () => {
+  const base = { points: 2, hoursOpen: 12, hoursPerVisit: 2 };
+
+  it("serves all the demand when capacity is enough", () => {
+    expect(servedSessionsPerDay({ ...base, demand: 3 })).toBeCloseTo(3, 2);
+    expect(servedSessionsPerDay({ ...base, demand: 6 })).toBeCloseTo(6, 2);
+  });
+
+  it("is limited by capacity (2 points x 6 turns = 12)", () => {
+    expect(servedSessionsPerDay({ ...base, demand: 20 })).toBe(12);
+  });
+
+  it("uses the integer part of turns per point", () => {
+    expect(
+      servedSessionsPerDay({ points: 1, hoursOpen: 12, hoursPerVisit: 5, demand: 10 }),
+    ).toBe(2);
   });
 });
