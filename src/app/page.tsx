@@ -16,7 +16,7 @@ export default function Home() {
       </header>
       <main className="mx-auto max-w-5xl px-6 pb-16">
         <h1 className="text-3xl font-bold md:text-4xl">Simulador Elyo</h1>
-        <p className="mt-2 text-mist/80">Descubra o que cabe no seu pátio.</p>
+        <p className="mt-2 text-mist/80">Versão ultra teste</p>
         <Simulator />
       </main>
     </>
