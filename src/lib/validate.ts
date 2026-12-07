@@ -83,3 +83,14 @@ export function validateInput(raw: RawForm): ValidationResult {
     },
   };
 }
+
+export function toRawForm(value: ValidForm): RawForm {
+  const text = (n: number | null) => (n === null ? "" : String(n));
+  return {
+    usableSpots: text(value.usableSpots),
+    budget: text(value.budget),
+    targetMonths: text(value.targetMonths),
+    plugInVisitsPerDay: text(value.plugInVisitsPerDay),
+    totalKw: text(value.totalKw),
+  };
+}

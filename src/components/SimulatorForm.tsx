@@ -51,12 +51,13 @@ function Field({ id, label, hint, value, error, onChange }: FieldProps) {
 }
 
 type SimulatorFormProps = {
+  initialValues?: RawForm;
   onSubmit: (value: ValidForm) => void;
   onInvalid: () => void;
 };
 
-export default function SimulatorForm({ onSubmit, onInvalid }: SimulatorFormProps) {
-  const [form, setForm] = useState<RawForm>(initial);
+export default function SimulatorForm({ initialValues, onSubmit, onInvalid }: SimulatorFormProps) {
+  const [form, setForm] = useState<RawForm>(initialValues ?? initial);
   const [errors, setErrors] = useState<FormErrors>({});
 
   function handleChange(id: keyof RawForm, value: string) {
