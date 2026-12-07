@@ -199,3 +199,111 @@ export function servedSessionsPerDay(input: ServedSessionsInput): number {
   const capacity = points * Math.floor(hoursOpen / hoursPerVisit);
   return Math.min(demand, capacity);
 }
+
+export type Flag =
+  | "over_budget"
+  | "not_enough_spots"
+  | "no_finite_target"
+  | "no_payback"
+  | "over_target"
+  | "needs_demand_measurement"
+  | "needs_electrical_check";
+
+export type EvaluateInput = Omit<
+  SimulateInput,
+  "plugInVisitsPerDay" | "adoption" | "totalKw"
+> & {
+  plugInVisitsPerDay: number | null;
+  adoption: number | null;
+  totalKw: number | null;
+  budget: number;
+  usableSpots: number;
+  targetMonths: number;
+};
+
+export type EvaluateResult = {
+  result: SimulateResult | null;
+  flags: Flag[];
+  requiredSessionsPerDay: number;
+  maxInvestment: number | null;
+};
+
+export function evaluateScenario(input: EvaluateInput): EvaluateResult {
+  const flags: Flag[] = [];
+  const capex = input.capex ?? baseCapex(input.points);
+
+  if (capex > input.budget) flags.push("over_budget");
+  if (input.points > input.usableSpots) flags.push("not_enough_spots");
+  if (input.totalKw === null) flags.push("needs_electrical_check");
+
+  const hasDemand = input.plugInVisitsPerDay !== null && input.adoption !== null;
+  if (!hasDemand) flags.push("needs_demand_measurement");
+
+  // A margem usa a potência conhecida. Se a potência disponível for desconhecida, usa a potência do ponto.
+  const effectiveKw = input.totalKw ?? input.pointKw * input.points;
+  const kwh = energyPerSession({
+    desiredKwh: input.desiredKwh,
+    powerPerCarKw: powerPerCar({
+      vehicleKw: input.vehicleKw,
+      pointKw: input.pointKw,
+      totalKw: effectiveKw,
+      simultaneousCars: input.points,
+    }),
+    hoursPerVisit: input.hoursPerVisit,
+  });
+  const margin = marginPerSession({
+    kwhPerSession: kwh,
+    pricePerKwh: input.pricePerKwh,
+    energyCostPerKwh: input.energyAndFeesPerKwh,
+    variableFeePerKwh: 0,
+  });
+  const fixed = fixedCosts({
+    points: input.points,
+    perSite: input.fixedPerSite,
+    perPoint: input.fixedPerPoint,
+  });
+
+  if (margin <= 0) flags.push("no_finite_target");
+
+  const requiredSessionsPerDay =
+    margin > 0
+      ? sessionsPerDayForTarget({
+          fixedCosts: fixed,
+          lostParkingMargin: input.lostParkingMargin,
+          margin,
+          daysOpen: input.daysOpen,
+          capex,
+          targetMonths: input.targetMonths,
+        })
+      : Number.POSITIVE_INFINITY;
+
+  if (!hasDemand) {
+    return { result: null, flags, requiredSessionsPerDay, maxInvestment: null };
+  }
+
+  const result = simulate({
+    ...input,
+    plugInVisitsPerDay: input.plugInVisitsPerDay as number,
+    adoption: input.adoption as number,
+    totalKw: effectiveKw,
+    capex,
+  });
+
+  if (result.monthlyBalance <= 0) flags.push("no_payback");
+  else if (
+    result.paybackMonths !== null &&
+    result.paybackMonths > input.targetMonths
+  ) {
+    flags.push("over_target");
+  }
+
+  return {
+    result,
+    flags,
+    requiredSessionsPerDay,
+    maxInvestment: maxInvestment({
+      monthlyBalance: result.monthlyBalance,
+      targetMonths: input.targetMonths,
+    }),
+  };
+}

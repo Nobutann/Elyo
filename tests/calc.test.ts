@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulate, powerPerCar, energyPerSession, demandPerDay, servedSessionsPerDay } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulate, powerPerCar, energyPerSession, demandPerDay, servedSessionsPerDay, evaluateScenario } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -299,5 +299,75 @@ describe("servedSessionsPerDay", () => {
     expect(
       servedSessionsPerDay({ points: 1, hoursOpen: 12, hoursPerVisit: 5, demand: 10 }),
     ).toBe(2);
+  });
+});
+
+describe("evaluateScenario", () => {
+  const yard = {
+    plugInVisitsPerDay: 10 as number | null,
+    adoption: 0.3 as number | null,
+    hoursOpen: 12,
+    hoursPerVisit: 2,
+    daysOpen: 30,
+    desiredKwh: 12,
+    vehicleKw: 11,
+    pointKw: 7,
+    totalKw: 14 as number | null,
+    pricePerKwh: 1.8,
+    energyAndFeesPerKwh: 1.1,
+    fixedPerSite: 150,
+    fixedPerPoint: 130,
+    lostParkingMargin: 0,
+    points: 2,
+    budget: 30000,
+    usableSpots: 2,
+    targetMonths: 36,
+  };
+
+  it("flags over_budget when capex exceeds the budget", () => {
+    const r = evaluateScenario({ ...yard, budget: 18000 });
+    expect(r.flags).toContain("over_budget");
+  });
+
+  it("does not flag over_budget when capex fits", () => {
+    const r = evaluateScenario(yard);
+    expect(r.flags).not.toContain("over_budget");
+  });
+
+  it("flags not_enough_spots when points exceed usable spots", () => {
+    const r = evaluateScenario({ ...yard, usableSpots: 1 });
+    expect(r.flags).toContain("not_enough_spots");
+  });
+
+  it("flags no_payback when the balance is negative (10% adoption)", () => {
+    const r = evaluateScenario({ ...yard, adoption: 0.1 });
+    expect(r.flags).toContain("no_payback");
+  });
+
+  it("flags over_target when payback is 69.4 months for a 36-month target", () => {
+    const r = evaluateScenario(yard);
+    expect(r.flags).toContain("over_target");
+  });
+
+  it("does not flag over_target at 60% adoption (21.8 months)", () => {
+    const r = evaluateScenario({ ...yard, adoption: 0.6 });
+    expect(r.flags).not.toContain("over_target");
+  });
+
+  it("flags no_finite_target when the margin is zero or negative", () => {
+    const r = evaluateScenario({ ...yard, pricePerKwh: 1.1 });
+    expect(r.flags).toContain("no_finite_target");
+  });
+
+  it("without demand: no projection, asks for measurement, shows the target", () => {
+    const r = evaluateScenario({ ...yard, plugInVisitsPerDay: null });
+    expect(r.result).toBeNull();
+    expect(r.flags).toContain("needs_demand_measurement");
+    expect(r.requiredSessionsPerDay).toBeCloseTo(4.27, 2);
+  });
+
+  it("flags needs_electrical_check when available power is unknown", () => {
+    const r = evaluateScenario({ ...yard, totalKw: null });
+    expect(r.flags).toContain("needs_electrical_check");
   });
 });
