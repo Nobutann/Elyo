@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, } from "@/lib/calc";
+import { marginPerSession, fixedCosts, monthlyBalance, paybackMonths, maxInvestment, sessionsPerDayForTarget, baseCapex, simulateScenario, powerPerCar, energyPerSession } from "@/lib/calc";
 
 describe("marginPerSession", () => {
   it("returns R$ 8.40 for the study's base assumptions", () => {
@@ -209,4 +209,44 @@ describe("simulateScenario", () => {
       }
     },
   );
+});
+
+describe("powerPerCar", () => {
+  it("is limited by the point when the vehicle and the site allow more", () => {
+    expect(
+      powerPerCar({ vehicleKw: 11, pointKw: 7, totalKw: 14, simultaneousCars: 2 }),
+    ).toBe(7);
+  });
+
+  it("is limited by shared site power", () => {
+    expect(
+      powerPerCar({ vehicleKw: 11, pointKw: 7, totalKw: 14, simultaneousCars: 4 }),
+    ).toBeCloseTo(3.5, 2);
+  });
+
+  it("is limited by the vehicle", () => {
+    expect(
+      powerPerCar({ vehicleKw: 3.7, pointKw: 7, totalKw: 14, simultaneousCars: 2 }),
+    ).toBeCloseTo(3.7, 2);
+  });
+});
+
+describe("energyPerSession", () => {
+  it("is 12 kWh when 7 kW for 2 h allows up to 14 kWh", () => {
+    expect(
+      energyPerSession({ desiredKwh: 12, powerPerCarKw: 7, hoursPerVisit: 2 }),
+    ).toBe(12);
+  });
+
+  it("is capped at 7 kWh with 3.5 kW for 2 h", () => {
+    expect(
+      energyPerSession({ desiredKwh: 12, powerPerCarKw: 3.5, hoursPerVisit: 2 }),
+    ).toBeCloseTo(7, 2);
+  });
+
+  it("is capped by the vehicle at 7.4 kWh with 3.7 kW for 2 h", () => {
+    expect(
+      energyPerSession({ desiredKwh: 12, powerPerCarKw: 3.7, hoursPerVisit: 2 }),
+    ).toBeCloseTo(7.4, 2);
+  });
 });

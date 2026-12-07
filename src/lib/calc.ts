@@ -124,3 +124,26 @@ export function simulateScenario(input: ScenarioInput): ScenarioResult {
     paybackMonths: paybackMonths({ capex, monthlyBalance: balance }),
   };
 }
+
+export type PowerPerCarInput = {
+  vehicleKw: number;
+  pointKw: number;
+  totalKw: number;
+  simultaneousCars: number;
+};
+
+export function powerPerCar(input: PowerPerCarInput): number {
+  const { vehicleKw, pointKw, totalKw, simultaneousCars } = input;
+  return Math.min(vehicleKw, pointKw, totalKw / simultaneousCars);
+}
+
+export type EnergyPerSessionInput = {
+  desiredKwh: number;
+  powerPerCarKw: number;
+  hoursPerVisit: number;
+};
+
+export function energyPerSession(input: EnergyPerSessionInput): number {
+  const { desiredKwh, powerPerCarKw, hoursPerVisit } = input;
+  return Math.min(desiredKwh, powerPerCarKw * hoursPerVisit);
+}
