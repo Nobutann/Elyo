@@ -6,7 +6,6 @@ const valid = {
   budget: "30000",
   targetMonths: "36",
   plugInVisitsPerDay: "10",
-  adoption: "30",
   totalKw: "14",
 };
 
@@ -19,17 +18,15 @@ describe("validateInput", () => {
       expect(r.value.budget).toBe(30000);
       expect(r.value.targetMonths).toBe(36);
       expect(r.value.plugInVisitsPerDay).toBe(10);
-      expect(r.value.adoption).toBeCloseTo(0.3, 5);
       expect(r.value.totalKw).toBe(14);
     }
   });
 
   it("turns blank optional fields into null", () => {
-    const r = validateInput({ ...valid, plugInVisitsPerDay: "", adoption: "", totalKw: "" });
+    const r = validateInput({ ...valid, plugInVisitsPerDay: "", totalKw: "" });
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.value.plugInVisitsPerDay).toBeNull();
-      expect(r.value.adoption).toBeNull();
       expect(r.value.totalKw).toBeNull();
     }
   });
@@ -57,14 +54,6 @@ describe("validateInput", () => {
       expect(r.errors.usableSpots).toBeDefined();
       expect(r.errors.targetMonths).toBeDefined();
     }
-  });
-
-  it("rejects adoption outside 0 to 100", () => {
-    const high = validateInput({ ...valid, adoption: "120" });
-    const low = validateInput({ ...valid, adoption: "-5" });
-    expect(high.ok).toBe(false);
-    expect(low.ok).toBe(false);
-    if (!high.ok) expect(high.errors.adoption).toBeDefined();
   });
 
   it("rejects negative visits and non-positive budget or power", () => {

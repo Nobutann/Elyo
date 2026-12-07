@@ -8,7 +8,6 @@ const initial: RawForm = {
   budget: "30000",
   targetMonths: "36",
   plugInVisitsPerDay: "10",
-  adoption: "30",
   totalKw: "14",
 };
 
@@ -88,7 +87,6 @@ export default function SimulatorForm({ onSubmit, onInvalid }: SimulatorFormProp
       <fieldset>
         <legend>Movimento e potência</legend>
         <Field id="plugInVisitsPerDay" label="Visitas de carros elétricos por dia" hint="Deixe em branco se ainda não mediu." value={form.plugInVisitsPerDay} error={errors.plugInVisitsPerDay} onChange={handleChange} />
-        <Field id="adoption" label="Adesão esperada (%)" hint="Deixe em branco se ainda não sabe." value={form.adoption} error={errors.adoption} onChange={handleChange} />
         <Field id="totalKw" label="Potência disponível no pico (kW)" hint="Deixe em branco se ainda não confirmou." value={form.totalKw} error={errors.totalKw} onChange={handleChange} />
       </fieldset>
 
