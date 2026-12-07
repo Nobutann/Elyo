@@ -30,10 +30,11 @@ function run(v: ValidForm): Outcome {
 
 export default function Simulator() {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [saved, setSaved] = useState<SavedSimulation[]>([]);
   const [formKey, setFormKey] = useState(0);
   const [opened, setOpened] = useState<ValidForm | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+
+ const [saved, setSaved] = useState<SavedSimulation[]>([]);
 
   const store = useMemo(
     () => (typeof window === "undefined" ? null : createSimulationStore(window.localStorage)),
@@ -41,6 +42,7 @@ export default function Simulator() {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (store) setSaved(store.list());
   }, [store]);
 
