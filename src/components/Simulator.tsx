@@ -81,10 +81,20 @@ export default function Simulator() {
             budget={outcome.input.budget}
             targetMonths={outcome.input.targetMonths}
           />
-          <button type="button" onClick={handleSave}>
-            Salvar simulação
-          </button>
-          {justSaved && <p role="status">Simulação salva.</p>}
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={handleSave}
+              className="rounded-lg border border-brand-purple px-6 py-3 font-bold text-brand-purple transition hover:bg-brand-purple/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            >
+              Salvar simulação
+            </button>
+            {justSaved && (
+              <p role="status" className="text-sm text-emerald-300">
+                Simulação salva.
+              </p>
+            )}
+          </div>
         </>
       )}
 
