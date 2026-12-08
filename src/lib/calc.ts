@@ -3,11 +3,12 @@ export type MarginInput = {
   pricePerKwh: number;
   energyCostPerKwh: number;
   variableFeePerKwh: number;
+  activationFee?: number;
 };
 
 export function marginPerSession(input: MarginInput): number {
-  const { kwhPerSession, pricePerKwh, energyCostPerKwh, variableFeePerKwh } = input;
-  return kwhPerSession * (pricePerKwh - energyCostPerKwh - variableFeePerKwh);
+  const { kwhPerSession, pricePerKwh, energyCostPerKwh, variableFeePerKwh, activationFee = 0 } = input;
+  return kwhPerSession * (pricePerKwh - energyCostPerKwh - variableFeePerKwh) + activationFee;
 }
 
 export type FixedCostsInput = {
@@ -88,6 +89,7 @@ export type SimulateInput = {
   pointKw: number;
   totalKw: number;
   pricePerKwh: number;
+  activationFee?: number;
   energyAndFeesPerKwh: number;
   fixedPerSite: number;
   fixedPerPoint: number;
@@ -129,6 +131,7 @@ export function simulate(input: SimulateInput): SimulateResult {
     pricePerKwh: input.pricePerKwh,
     energyCostPerKwh: input.energyAndFeesPerKwh,
     variableFeePerKwh: 0,
+    activationFee: input.activationFee,
   });
   const fixed = fixedCosts({
     points: input.points,
@@ -256,6 +259,7 @@ export function evaluateScenario(input: EvaluateInput): EvaluateResult {
     pricePerKwh: input.pricePerKwh,
     energyCostPerKwh: input.energyAndFeesPerKwh,
     variableFeePerKwh: 0,
+    activationFee: input.activationFee,
   });
   const fixed = fixedCosts({
     points: input.points,
