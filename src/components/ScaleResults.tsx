@@ -1,31 +1,35 @@
 import type { ScaleComparison } from "@/lib/results";
 import { adoptionScenarios, flagLabel, formatBRL, formatMonths } from "@/lib/results";
-import type { ChargingPricing } from "@/lib/charging-references";
-import { formatCostPerKwh, type EnergyCosts } from "@/lib/energy-tariff";
+import { formatCostPerKwh } from "@/lib/energy-tariff";
+import { demandOrigins, formatEstablishment, powerOrigins } from "@/lib/site";
+import type { ValidForm } from "@/lib/validate";
 
 type Props = {
   comparison: ScaleComparison[];
-  budget: number;
-  targetMonths: number;
-  pricing?: ChargingPricing;
-  energyCosts?: EnergyCosts;
+  input: ValidForm;
 };
 
 const tariffBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-export default function ScaleResults({ comparison, budget, targetMonths, pricing, energyCosts }: Props) {
+export default function ScaleResults({ comparison, input }: Props) {
   const main = comparison[0];
   const mainEvaluation = main.scenarios[1].evaluation;
+  const { budget, targetMonths, pricing, energyCosts, establishment, plugInVisitsPerDay, totalKw, demandOrigin, powerOrigin } = input;
+  const demandPending = mainEvaluation.flags.includes("needs_demand_measurement");
+  const conditional = totalKw === null || powerOrigin !== "confirmed";
+  const location = establishment && formatEstablishment(establishment);
 
   return (
     <section aria-labelledby="result-title" className="mt-12">
       <h2 id="result-title" className="text-2xl font-bold">
         Resultado
       </h2>
+      {location && <p className="mt-2 text-sm font-medium text-mist">{location}</p>}
       {pricing && (
         <p className="mt-2 text-sm text-mist/80">
           Preço usado de {tariffBRL.format(pricing.pricePerKwh)}/kWh
@@ -41,8 +45,38 @@ export default function ScaleResults({ comparison, budget, targetMonths, pricing
           {energyCosts.reference && (
             <> · <a className="text-brand-purple underline" href={energyCosts.reference.url}>Tarifa-base B3 da Neoenergia PE</a></>
           )}
+          {energyCosts.reference && establishment && establishment.state !== "PE" &&
+            ` · Confira o custo na fatura do local em ${establishment.state}.`}
         </p>
       )}
+
+      <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+          <dt className="font-bold text-brand-purple">Demanda local</dt>
+          <dd className="mt-2 text-sm text-mist/80">
+            {plugInVisitsPerDay === null
+              ? "Visitas diárias ainda não informadas."
+              : `${number.format(plugInVisitsPerDay)} visitas/dia · ${demandOrigin ? demandOrigins[demandOrigin] : "Origem não registrada"}`}
+            {demandPending && <p className="mt-2">Projeção de vendas pendente. Conte as visitas de elétricos em dias representativos para calcular as vendas.</p>}
+            {!demandPending && !demandOrigin && <p className="mt-2">Confirme a contagem usada nesta simulação.</p>}
+          </dd>
+        </div>
+        <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+          <dt className="font-bold text-brand-purple">Potência disponível no pico</dt>
+          <dd className="mt-2 text-sm text-mist/80">
+            {totalKw === null
+              ? "Potência ainda não informada."
+              : `${number.format(totalKw)} kW · ${powerOrigin ? powerOrigins[powerOrigin] : "Origem não registrada"}`}
+            {conditional && (
+              <p className="mt-2">
+                <strong className="text-brand-orange">Resultado condicional.</strong>{" "}
+                {totalKw === null && "O cálculo assume que cada carregador pode usar sua potência nominal. "}
+                Confirme a capacidade disponível em vistoria ou no projeto elétrico.
+              </p>
+            )}
+          </dd>
+        </div>
+      </dl>
 
       <section aria-labelledby="summary-title" className="mt-6">
         <h3 id="summary-title" className="text-lg font-bold text-brand-purple">
@@ -78,9 +112,10 @@ export default function ScaleResults({ comparison, budget, targetMonths, pricing
           <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
             <dt className="text-sm text-mist/70">Adesão exigida</dt>
             <dd className="mt-1 text-2xl font-bold">
-              {main.requiredAdoption === null
-                ? "informe as visitas por dia"
-                : percent(main.requiredAdoption)}
+              {main.requiredAdoption !== null && percent(main.requiredAdoption)}
+              {main.requiredAdoption === null && (
+                demandPending ? "aguardando contagem" : "indisponível neste cenário"
+              )}
             </dd>
           </div>
         </dl>

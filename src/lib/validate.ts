@@ -1,6 +1,7 @@
 import { parseNumberField } from "./form";
 import type { ChargingPricing } from "./charging-references";
 import type { EnergyCosts } from "./energy-tariff";
+import { demandOrigins, establishmentTypes, powerOrigins, states, type Establishment } from "./site";
 
 export type RawForm = {
   usableSpots: string;
@@ -12,6 +13,11 @@ export type RawForm = {
   activationFee?: string;
   energyBasePerKwh?: string;
   energyExtrasPerKwh?: string;
+  city?: string;
+  state?: string;
+  establishmentType?: string;
+  demandOrigin?: string;
+  powerOrigin?: string;
 };
 
 export type ValidForm = {
@@ -22,6 +28,9 @@ export type ValidForm = {
   totalKw: number | null;
   pricing?: ChargingPricing;
   energyCosts?: EnergyCosts;
+  establishment?: Establishment;
+  demandOrigin?: keyof typeof demandOrigins;
+  powerOrigin?: keyof typeof powerOrigins;
 };
 
 export type FormErrors = Partial<Record<keyof RawForm, string>>;
@@ -39,7 +48,9 @@ type Rule = {
   label: string;
 };
 
-const rules: Record<keyof RawForm, Rule> = {
+type NumberField = Exclude<keyof RawForm, "city" | "state" | "establishmentType" | "demandOrigin" | "powerOrigin">;
+
+const rules: Record<NumberField, Rule> = {
   usableSpots: { required: true, integer: true, min: 1, label: "Informe um número inteiro de vagas (mínimo 1)." },
   budget: { required: true, min: 0, minExclusive: true, label: "Informe um valor maior que zero." },
   targetMonths: { required: true, integer: true, min: 1, label: "Informe um número inteiro de meses (mínimo 1)." },
@@ -57,7 +68,7 @@ export function validateInput(raw: RawForm): ValidationResult {
   const hasPricing = raw.pricePerKwh !== undefined || raw.activationFee !== undefined;
   const hasEnergyCosts = raw.energyBasePerKwh !== undefined || raw.energyExtrasPerKwh !== undefined;
 
-  (Object.keys(rules) as (keyof RawForm)[]).forEach((key) => {
+  (Object.keys(rules) as NumberField[]).forEach((key) => {
     const rule = rules[key];
     if (!hasPricing && (key === "pricePerKwh" || key === "activationFee")) return;
     if (!hasEnergyCosts && (key === "energyBasePerKwh" || key === "energyExtrasPerKwh")) return;
@@ -86,6 +97,24 @@ export function validateInput(raw: RawForm): ValidationResult {
     values[key] = v;
   });
 
+  const city = raw.city?.trim().replace(/\s+/g, " ") ?? "";
+  const state = raw.state?.trim().toUpperCase() || "PE";
+  if (city.length > 100) errors.city = "Use até 100 caracteres.";
+  if (!states.includes(state)) errors.state = "Escolha um estado da lista.";
+  const establishmentType = selectOption(raw.establishmentType, establishmentTypes);
+  if (raw.establishmentType && !establishmentType) {
+    errors.establishmentType = "Escolha um tipo da lista.";
+  }
+
+  const demandOrigin = selectOption(raw.demandOrigin, demandOrigins);
+  if (values.plugInVisitsPerDay != null && raw.demandOrigin !== undefined && !demandOrigin) {
+    errors.demandOrigin = "Informe a origem da demanda.";
+  }
+  const powerOrigin = selectOption(raw.powerOrigin, powerOrigins);
+  if (values.totalKw != null && raw.powerOrigin !== undefined && !powerOrigin) {
+    errors.powerOrigin = "Informe a origem da potência.";
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const pricePerKwh = values.pricePerKwh;
@@ -104,6 +133,11 @@ export function validateInput(raw: RawForm): ValidationResult {
       targetMonths: values.targetMonths as number,
       plugInVisitsPerDay: values.plugInVisitsPerDay,
       totalKw: values.totalKw,
+      ...((city || establishmentType || state !== "PE") && {
+        establishment: { city, state, type: establishmentType ?? null },
+      }),
+      ...(values.plugInVisitsPerDay !== null && demandOrigin && { demandOrigin }),
+      ...(values.totalKw !== null && powerOrigin && { powerOrigin }),
       ...(typeof pricePerKwh === "number" && typeof activationFee === "number"
         ? { pricing: { pricePerKwh, activationFee, reference: null } }
         : {}),
@@ -114,6 +148,10 @@ export function validateInput(raw: RawForm): ValidationResult {
   };
 }
 
+function selectOption<T extends string>(value: string | undefined, options: Record<T, string>): T | undefined {
+  return value && Object.hasOwn(options, value) ? value as T : undefined;
+}
+
 export function toRawForm(value: ValidForm): RawForm {
   const text = (n: number | null) => (n === null ? "" : String(n));
   return {
@@ -122,6 +160,13 @@ export function toRawForm(value: ValidForm): RawForm {
     targetMonths: text(value.targetMonths),
     plugInVisitsPerDay: text(value.plugInVisitsPerDay),
     totalKw: text(value.totalKw),
+    ...(value.establishment && {
+      city: value.establishment.city,
+      state: value.establishment.state,
+      establishmentType: value.establishment.type ?? "",
+    }),
+    ...(value.demandOrigin && { demandOrigin: value.demandOrigin }),
+    ...(value.powerOrigin && { powerOrigin: value.powerOrigin }),
     ...(value.pricing && {
       pricePerKwh: text(value.pricing.pricePerKwh),
       activationFee: text(value.pricing.activationFee),

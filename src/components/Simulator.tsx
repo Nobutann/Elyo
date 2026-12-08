@@ -4,39 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import SimulatorForm from "./SimulatorForm";
 import ScaleResults from "./ScaleResults";
 import SavedList from "./SavedList";
-import { compareScales, type ScaleComparison } from "@/lib/results";
+import { runSimulation, type SimulationOutcome } from "@/lib/simulation";
 import { defaultAssumptions } from "@/lib/defaults";
 import { toRawForm, type ValidForm } from "@/lib/validate";
 import { createSimulationStore, type SavedSimulation } from "@/lib/storage";
 
-type Outcome = {
-  input: ValidForm;
-  comparison: ScaleComparison[];
-  assumptions: typeof defaultAssumptions;
-};
-
-function run(v: ValidForm, assumptions = defaultAssumptions): Outcome {
-  return {
-    input: v,
-    assumptions,
-    comparison: compareScales({
-      ...assumptions,
-      pricePerKwh: v.pricing?.pricePerKwh ?? assumptions.pricePerKwh,
-      activationFee: v.pricing?.activationFee,
-      energyAndFeesPerKwh: v.energyCosts
-        ? v.energyCosts.basePerKwh + v.energyCosts.extrasPerKwh
-        : assumptions.energyAndFeesPerKwh,
-      plugInVisitsPerDay: v.plugInVisitsPerDay,
-      totalKw: v.totalKw,
-      budget: v.budget,
-      usableSpots: v.usableSpots,
-      targetMonths: v.targetMonths,
-    }),
-  };
-}
-
 export default function Simulator() {
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<SimulationOutcome | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [opened, setOpened] = useState<SavedSimulation | null>(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -54,7 +28,7 @@ export default function Simulator() {
   }, [store]);
 
   function handleSubmit(v: ValidForm) {
-    setOutcome(run(v, opened?.assumptions));
+    setOutcome(runSimulation(v, opened?.assumptions));
     setJustSaved(false);
   }
 
@@ -68,7 +42,7 @@ export default function Simulator() {
   function handleOpen(item: SavedSimulation) {
     setOpened(item);
     setFormKey((k) => k + 1);
-    setOutcome(run(item.input, item.assumptions));
+    setOutcome(runSimulation(item.input, item.assumptions));
     setJustSaved(false);
   }
 
@@ -89,10 +63,7 @@ export default function Simulator() {
         <>
           <ScaleResults
             comparison={outcome.comparison}
-            budget={outcome.input.budget}
-            targetMonths={outcome.input.targetMonths}
-            pricing={outcome.input.pricing}
-            energyCosts={outcome.input.energyCosts}
+            input={outcome.input}
           />
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <button
