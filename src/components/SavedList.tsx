@@ -1,6 +1,7 @@
 import type { SavedSimulation } from "@/lib/storage";
 import { formatBRL } from "@/lib/results";
 import { formatEstablishment } from "@/lib/site";
+import { simulationReportUrl } from "@/lib/report";
 
 type Props = {
   items: SavedSimulation[];
@@ -30,15 +31,21 @@ export default function SavedList({ items, onOpen }: Props) {
                 {" · "}
                 {item.input.usableSpots} vagas, teto {formatBRL(item.input.budget)},{" "}
                 {item.input.targetMonths} meses
+                {item.report && ` · Escala salva de ${item.report.points} pontos`}
               </span>
             </p>
-            <button
-              type="button"
-              onClick={() => onOpen(item)}
-              className="rounded-lg border border-brand-orange px-4 py-1.5 text-sm font-bold text-brand-orange transition hover:bg-brand-orange/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-            >
-              Abrir
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href={simulationReportUrl(item.id)} target="_blank" rel="noopener" className="text-sm font-bold text-brand-purple underline">
+                Abrir ficha
+              </a>
+              <button
+                type="button"
+                onClick={() => onOpen(item)}
+                className="rounded-lg border border-brand-orange px-4 py-1.5 text-sm font-bold text-brand-orange transition hover:bg-brand-orange/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              >
+                Abrir simulação
+              </button>
+            </div>
           </li>
         ))}
       </ul>

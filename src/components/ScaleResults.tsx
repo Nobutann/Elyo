@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { ScaleComparison } from "@/lib/results";
 import { adoptionScenarios, flagLabel, formatBRL, formatMonths } from "@/lib/results";
 import { formatCostPerKwh } from "@/lib/energy-tariff";
@@ -11,6 +10,8 @@ type Props = {
   comparison: ScaleComparison[];
   input: ValidForm;
   assumptions: typeof defaultAssumptions;
+  selectedPoints: number;
+  onSelectPoints: (points: number) => void;
 };
 
 const tariffBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -24,8 +25,7 @@ function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-export default function ScaleResults({ comparison, input, assumptions }: Props) {
-  const [selectedPoints, setSelectedPoints] = useState(comparison[0].points);
+export default function ScaleResults({ comparison, input, assumptions, selectedPoints, onSelectPoints }: Props) {
   const main = comparison.find((scale) => scale.points === selectedPoints) ?? comparison[0];
   const mainEvaluation = main.scenarios[1].evaluation;
   const { budget, targetMonths, pricing, energyCosts, establishment } = input;
@@ -68,7 +68,7 @@ export default function ScaleResults({ comparison, input, assumptions }: Props) 
             <select
               id="viability-scale"
               value={main.points}
-              onChange={(event) => setSelectedPoints(Number(event.target.value))}
+              onChange={(event) => onSelectPoints(Number(event.target.value))}
               className="rounded-lg border border-mist/25 bg-ink px-3 py-2 text-mist outline-none focus:ring-2 focus:ring-brand-orange"
             >
               {comparison.map((scale) => (
