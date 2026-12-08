@@ -1,5 +1,6 @@
 import type { SavedSimulation } from "@/lib/storage";
 import { formatBRL } from "@/lib/results";
+import { formatEstablishment } from "@/lib/site";
 
 type Props = {
   items: SavedSimulation[];
@@ -25,6 +26,7 @@ export default function SavedList({ items, onOpen }: Props) {
                 {new Date(item.createdAt).toLocaleString("pt-BR")}
               </time>
               <span className="text-mist/70">
+                {item.input.establishment && ` · ${formatEstablishment(item.input.establishment)}`}
                 {" · "}
                 {item.input.usableSpots} vagas, teto {formatBRL(item.input.budget)},{" "}
                 {item.input.targetMonths} meses

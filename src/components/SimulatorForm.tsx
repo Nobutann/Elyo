@@ -5,6 +5,7 @@ import { validateInput, type FormErrors, type RawForm, type ValidForm } from "@/
 import type { ChargingReference, ChargingReferenceReport } from "@/lib/charging-references";
 import { formatCostPerKwh, type EnergyTariff } from "@/lib/energy-tariff";
 import { defaultAssumptions } from "@/lib/defaults";
+import { demandOrigins, establishmentTypes, powerOrigins, states } from "@/lib/site";
 
 const initial: RawForm = {
   usableSpots: "2",
@@ -12,6 +13,11 @@ const initial: RawForm = {
   targetMonths: "36",
   plugInVisitsPerDay: "",
   totalKw: "",
+  city: "",
+  state: "PE",
+  establishmentType: "",
+  demandOrigin: "",
+  powerOrigin: "",
 };
 
 type FieldProps = {
@@ -21,9 +27,10 @@ type FieldProps = {
   value: string;
   error?: string;
   onChange: (id: keyof RawForm, value: string) => void;
+  inputMode?: "text" | "decimal";
 };
 
-function Field({ id, label, hint, value, error, onChange }: FieldProps) {
+function Field({ id, label, hint, value, error, onChange, inputMode = "decimal" }: FieldProps) {
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null]
@@ -39,7 +46,7 @@ function Field({ id, label, hint, value, error, onChange }: FieldProps) {
         id={id}
         name={id}
         type="text"
-        inputMode="decimal"
+        inputMode={inputMode}
         value={value}
         onChange={(e) => onChange(id, e.target.value)}
         aria-invalid={error ? true : undefined}
@@ -58,6 +65,37 @@ function Field({ id, label, hint, value, error, onChange }: FieldProps) {
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+type SelectFieldProps = Pick<FieldProps, "id" | "label" | "value" | "error" | "onChange"> & {
+  choices: [string, string][];
+  placeholder?: string;
+};
+
+const originForField: Partial<Record<keyof RawForm, "demandOrigin" | "powerOrigin">> = {
+  plugInVisitsPerDay: "demandOrigin",
+  totalKw: "powerOrigin",
+};
+
+function SelectField({ id, label, value, error, onChange, choices, placeholder }: SelectFieldProps) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-mist">{label}</label>
+      <select
+        id={id}
+        name={id}
+        value={value}
+        onChange={(event) => onChange(id, event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={`rounded-lg border bg-ink px-3 py-2 text-mist outline-none focus:ring-2 focus:ring-brand-orange ${error ? "border-red-400" : "border-mist/25"}`}
+      >
+        {placeholder && <option value="">{placeholder}</option>}
+        {choices.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select>
+      {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-300">{error}</p>}
     </div>
   );
 }
@@ -97,6 +135,9 @@ export default function SimulatorForm({
   const [loadError, setLoadError] = useState(false);
   const [energyReference, setEnergyReference] = useState(initialEnergyReference ?? null);
   const [energyStatus, setEnergyStatus] = useState<"idle" | "loading" | "error">("idle");
+  const city = form.city?.trim() ?? "";
+  const isPernambuco = form.state === "PE";
+  const isOtherPlace = !isPernambuco || (city && city.toLocaleLowerCase("pt-BR") !== "recife");
 
   async function applyEnergyTariff() {
     setEnergyStatus("loading");
@@ -140,7 +181,9 @@ export default function SimulatorForm({
   }
 
   function handleChange(id: keyof RawForm, value: string) {
-    setForm((prev) => ({ ...prev, [id]: value }));
+    const clearedOrigin = !value.trim() && originForField[id];
+    setForm((prev) => ({ ...prev, [id]: value, ...(clearedOrigin && { [clearedOrigin]: "" }) }));
+    setErrors((prev) => ({ ...prev, [id]: undefined, ...(clearedOrigin && { [clearedOrigin]: undefined }) }));
     if (id === "pricePerKwh" || id === "activationFee") setReference(null);
     if (id === "energyBasePerKwh") setEnergyReference(null);
   }
@@ -172,6 +215,19 @@ export default function SimulatorForm({
         <legend className="px-2 text-lg font-bold text-brand-orange">
           Local e objetivo
         </legend>
+        <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-4">
+          <Field id="city" label="Cidade" value={form.city ?? ""} error={errors.city} onChange={handleChange} inputMode="text" />
+          <SelectField id="state" label="UF" value={form.state ?? "PE"} error={errors.state} choices={states.map((state) => [state, state])} onChange={handleChange} />
+        </div>
+        <SelectField
+          id="establishmentType"
+          label="Tipo de estabelecimento"
+          value={form.establishmentType ?? ""}
+          error={errors.establishmentType}
+          choices={Object.entries(establishmentTypes)}
+          placeholder="Selecione o tipo"
+          onChange={handleChange}
+        />
         <Field id="usableSpots" label="Vagas aproveitáveis" value={form.usableSpots} error={errors.usableSpots} onChange={handleChange} />
         <Field id="budget" label="Quanto posso investir (R$)" value={form.budget} error={errors.budget} onChange={handleChange} />
         <Field id="targetMonths" label="Prazo para recuperar (meses)" value={form.targetMonths} error={errors.targetMonths} onChange={handleChange} />
@@ -181,8 +237,14 @@ export default function SimulatorForm({
         <legend className="px-2 text-lg font-bold text-brand-purple">
           Movimento e potência
         </legend>
-        <Field id="plugInVisitsPerDay" label="Visitas de carros elétricos por dia" hint="Deixe em branco se ainda não mediu." value={form.plugInVisitsPerDay} error={errors.plugInVisitsPerDay} onChange={handleChange} />
-        <Field id="totalKw" label="Potência disponível no pico (kW)" hint="Deixe em branco se ainda não confirmou." value={form.totalKw} error={errors.totalKw} onChange={handleChange} />
+        <Field id="plugInVisitsPerDay" label="Visitas de carros elétricos por dia" hint="Deixe em branco se ainda não tem uma contagem ou estimativa." value={form.plugInVisitsPerDay} error={errors.plugInVisitsPerDay} onChange={handleChange} />
+        {form.plugInVisitsPerDay.trim() && (
+          <SelectField id="demandOrigin" label="Origem das visitas informadas" value={form.demandOrigin ?? ""} error={errors.demandOrigin} choices={Object.entries(demandOrigins)} placeholder="Selecione a origem" onChange={handleChange} />
+        )}
+        <Field id="totalKw" label="Potência disponível no pico (kW)" hint="Deixe em branco se ainda não tem uma confirmação ou estimativa." value={form.totalKw} error={errors.totalKw} onChange={handleChange} />
+        {form.totalKw.trim() && (
+          <SelectField id="powerOrigin" label="Origem da potência informada" value={form.powerOrigin ?? ""} error={errors.powerOrigin} choices={Object.entries(powerOrigins)} placeholder="Selecione a origem" onChange={handleChange} />
+        )}
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-2xl border border-mist/15 bg-ink/70 p-6 backdrop-blur md:col-span-2">
@@ -196,7 +258,11 @@ export default function SimulatorForm({
           >
             {loading ? "Consultando preços…" : "Buscar preços em Recife"}
           </button>
-          <p className="text-sm text-mist/70">Use o preço de outro eletroposto como referência para o seu local.</p>
+          <p className="text-sm text-mist/70">
+            {isOtherPlace
+              ? `A consulta cobre Recife/PE. Use esses preços como comparação para ${city ? `${city}/${form.state}` : form.state}.`
+              : "Use o preço de outro eletroposto como referência para o seu local."}
+          </p>
         </div>
         <div role="status" className="text-sm text-mist/80 empty:hidden">
           {loadError && "A consulta falhou. Você pode tentar novamente ou preencher o preço."}
@@ -250,7 +316,11 @@ export default function SimulatorForm({
           >
             {energyStatus === "loading" ? "Consultando tarifa…" : "Usar tarifa B3 da Neoenergia PE"}
           </button>
-          <p className="text-sm text-mist/70">Referência comercial convencional de baixa tensão.</p>
+          <p className="text-sm text-mist/70">
+            {isPernambuco
+              ? "Referência comercial de baixa tensão. Confira a distribuidora e a classe na fatura."
+              : `A consulta cobre a Neoenergia Pernambuco. Para o seu local em ${form.state}, informe o custo pela fatura.`}
+          </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="energyBasePerKwh" label="Custo-base da energia (R$/kWh)" value={form.energyBasePerKwh ?? ""} error={errors.energyBasePerKwh} onChange={handleChange} />
