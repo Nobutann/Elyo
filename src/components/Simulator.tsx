@@ -64,6 +64,7 @@ export default function Simulator() {
           <ScaleResults
             comparison={outcome.comparison}
             input={outcome.input}
+            assumptions={outcome.assumptions}
           />
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <button

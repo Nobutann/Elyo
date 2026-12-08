@@ -5,7 +5,7 @@ import { validateInput, type FormErrors, type RawForm, type ValidForm } from "@/
 import type { ChargingReference, ChargingReferenceReport } from "@/lib/charging-references";
 import { formatCostPerKwh, type EnergyTariff } from "@/lib/energy-tariff";
 import { defaultAssumptions } from "@/lib/defaults";
-import { demandOrigins, establishmentTypes, powerOrigins, states } from "@/lib/site";
+import { accessConditions, demandOrigins, establishmentTypes, powerOrigins, states } from "@/lib/site";
 
 const initial: RawForm = {
   usableSpots: "2",
@@ -229,6 +229,15 @@ export default function SimulatorForm({
           onChange={handleChange}
         />
         <Field id="usableSpots" label="Vagas aproveitáveis" value={form.usableSpots} error={errors.usableSpots} onChange={handleChange} />
+        <SelectField
+          id="accessCondition"
+          label="Acesso e circulação de veículos"
+          value={form.accessCondition ?? ""}
+          error={errors.accessCondition}
+          choices={Object.entries(accessConditions)}
+          placeholder="Ainda não conferido"
+          onChange={handleChange}
+        />
         <Field id="budget" label="Quanto posso investir (R$)" value={form.budget} error={errors.budget} onChange={handleChange} />
         <Field id="targetMonths" label="Prazo para recuperar (meses)" value={form.targetMonths} error={errors.targetMonths} onChange={handleChange} />
       </fieldset>
