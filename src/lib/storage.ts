@@ -1,4 +1,5 @@
 import type { ValidForm } from "./validate";
+import type { defaultAssumptions } from "./defaults";
 
 export const ENGINE_VERSION = "1";
 const KEY = "elyo:simulations";
@@ -13,6 +14,7 @@ export type SavedSimulation = {
   createdAt: string;
   engineVersion: string;
   input: ValidForm;
+  assumptions?: typeof defaultAssumptions;
 };
 
 export function createSimulationStore(storage: KeyValueStorage) {
@@ -34,12 +36,13 @@ export function createSimulationStore(storage: KeyValueStorage) {
     get(id: string): SavedSimulation | null {
       return readAll().find((s) => s.id === id) ?? null;
     },
-    save(input: ValidForm): SavedSimulation {
+    save(input: ValidForm, assumptions?: typeof defaultAssumptions): SavedSimulation {
       const saved: SavedSimulation = {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
         engineVersion: ENGINE_VERSION,
         input,
+        ...(assumptions && { assumptions }),
       };
       // Mais recente primeiro; versões antigas nunca são sobrescritas.
       storage.setItem(KEY, JSON.stringify([saved, ...readAll()]));

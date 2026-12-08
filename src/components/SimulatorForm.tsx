@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { validateInput, type FormErrors, type RawForm, type ValidForm } from "@/lib/validate";
+import type { ChargingReference, ChargingReferenceReport } from "@/lib/charging-references";
 
 const initial: RawForm = {
   usableSpots: "2",
   budget: "30000",
   targetMonths: "36",
-  plugInVisitsPerDay: "10",
-  totalKw: "14",
+  plugInVisitsPerDay: "",
+  totalKw: "",
 };
 
 type FieldProps = {
@@ -61,16 +62,60 @@ function Field({ id, label, hint, value, error, onChange }: FieldProps) {
 
 type SimulatorFormProps = {
   initialValues?: RawForm;
+  initialReference?: ChargingReference | null;
+  defaultPrice: number;
   onSubmit: (value: ValidForm) => void;
   onInvalid: () => void;
 };
 
-export default function SimulatorForm({ initialValues, onSubmit, onInvalid }: SimulatorFormProps) {
-  const [form, setForm] = useState<RawForm>(initialValues ?? initial);
+export default function SimulatorForm({
+  initialValues,
+  initialReference,
+  defaultPrice,
+  onSubmit,
+  onInvalid,
+}: SimulatorFormProps) {
+  const [form, setForm] = useState<RawForm>({
+    ...initial,
+    pricePerKwh: String(defaultPrice),
+    activationFee: "0",
+    ...initialValues,
+  });
   const [errors, setErrors] = useState<FormErrors>({});
+  const [reference, setReference] = useState(initialReference ?? null);
+  const [report, setReport] = useState<ChargingReferenceReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  async function loadReferences() {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const response = await fetch("/api/charging-references");
+      if (!response.ok) throw new Error("Falha na consulta");
+      setReport(await response.json());
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function applyReference(id: string) {
+    const selected = report?.references.find((item) => item.id === id);
+    if (!selected) return;
+    setReference(selected);
+    setForm((prev) => ({
+      ...prev,
+      pricePerKwh: String(selected.pricePerKwh),
+      activationFee: String(selected.activationFee ?? 0),
+    }));
+    setErrors((prev) => ({ ...prev, pricePerKwh: undefined, activationFee: undefined }));
+  }
 
   function handleChange(id: keyof RawForm, value: string) {
     setForm((prev) => ({ ...prev, [id]: value }));
+    if (id === "pricePerKwh" || id === "activationFee") setReference(null);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -82,7 +127,8 @@ export default function SimulatorForm({ initialValues, onSubmit, onInvalid }: Si
       return;
     }
     setErrors({});
-    onSubmit(validation.value);
+    const { value } = validation;
+    onSubmit(value.pricing ? { ...value, pricing: { ...value.pricing, reference } } : value);
   }
 
   return (
@@ -106,6 +152,60 @@ export default function SimulatorForm({ initialValues, onSubmit, onInvalid }: Si
         </legend>
         <Field id="plugInVisitsPerDay" label="Visitas de carros elétricos por dia" hint="Deixe em branco se ainda não mediu." value={form.plugInVisitsPerDay} error={errors.plugInVisitsPerDay} onChange={handleChange} />
         <Field id="totalKw" label="Potência disponível no pico (kW)" hint="Deixe em branco se ainda não confirmou." value={form.totalKw} error={errors.totalKw} onChange={handleChange} />
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-mist/15 bg-ink/70 p-6 backdrop-blur md:col-span-2">
+        <legend className="px-2 text-lg font-bold text-brand-purple">Preço da recarga</legend>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={loadReferences}
+            disabled={loading}
+            className="rounded-lg border border-brand-purple px-4 py-2 font-bold text-brand-purple transition hover:bg-brand-purple/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange disabled:opacity-60"
+          >
+            {loading ? "Consultando preços…" : "Buscar preços em Recife"}
+          </button>
+          <p className="text-sm text-mist/70">Use o preço de outro eletroposto como referência para o seu local.</p>
+        </div>
+        <div role="status" className="text-sm text-mist/80 empty:hidden">
+          {loadError && "A consulta falhou. Você pode tentar novamente ou preencher o preço."}
+          {report && report.unavailable.length > 0 && (
+            <p>Preço indisponível na consulta para {report.unavailable.join(", ")}.</p>
+          )}
+        </div>
+        {report && report.references.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="charging-reference" className="text-sm font-medium text-mist">Eletroposto de referência</label>
+            <select
+              id="charging-reference"
+              value={report.references.some((item) => item.id === reference?.id) ? reference?.id : ""}
+              onChange={(event) => applyReference(event.target.value)}
+              className="rounded-lg border border-mist/25 bg-ink px-3 py-2 text-mist outline-none focus:ring-2 focus:ring-brand-orange"
+            >
+              <option value="" disabled>Selecione um preço publicado</option>
+              {report.references.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.station} · {item.publisher} · R$ {item.pricePerKwh.toFixed(2).replace(".", ",")}/kWh
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="pricePerKwh" label="Preço de venda (R$/kWh)" value={form.pricePerKwh ?? ""} error={errors.pricePerKwh} onChange={handleChange} />
+          <Field id="activationFee" label="Taxa de ativação cobrada (R$/sessão)" value={form.activationFee ?? ""} error={errors.activationFee} onChange={handleChange} />
+        </div>
+        {reference ? (
+          <p className="text-sm text-mist/80">
+            Referência pública de{" "}
+            <a className="text-brand-purple underline" href={reference.url}>{reference.publisher} · {reference.station}</a>
+            {" · "}consulta em {new Date(reference.collectedAt).toLocaleDateString("pt-BR", { timeZone: "America/Recife" })}.
+            {reference.publishedDate && ` Atualização informada pela fonte em ${reference.publishedDate}.`}
+            {reference.activationFee === null && " Taxa de ativação não informada pela fonte. A simulação usa R$ 0 até você ajustar."}
+          </p>
+        ) : form.pricePerKwh === String(defaultPrice) && form.activationFee === "0" && (
+          <p className="text-sm text-mist/70">Os valores iniciais vêm do estudo e podem ser editados.</p>
+        )}
       </fieldset>
 
       <div className="md:col-span-2">

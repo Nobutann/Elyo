@@ -1,4 +1,5 @@
 import { parseNumberField } from "./form";
+import type { ChargingPricing } from "./charging-references";
 
 export type RawForm = {
   usableSpots: string;
@@ -6,6 +7,8 @@ export type RawForm = {
   targetMonths: string;
   plugInVisitsPerDay: string;
   totalKw: string;
+  pricePerKwh?: string;
+  activationFee?: string;
 };
 
 export type ValidForm = {
@@ -14,6 +17,7 @@ export type ValidForm = {
   targetMonths: number;
   plugInVisitsPerDay: number | null;
   totalKw: number | null;
+  pricing?: ChargingPricing;
 };
 
 export type FormErrors = Partial<Record<keyof RawForm, string>>;
@@ -37,15 +41,19 @@ const rules: Record<keyof RawForm, Rule> = {
   targetMonths: { required: true, integer: true, min: 1, label: "Informe um número inteiro de meses (mínimo 1)." },
   plugInVisitsPerDay: { required: false, min: 0, label: "Informe um valor maior ou igual a zero." },
   totalKw: { required: false, min: 0, minExclusive: true, label: "Informe uma potência maior que zero." },
+  pricePerKwh: { required: true, min: 0, label: "Informe um preço maior ou igual a zero." },
+  activationFee: { required: true, min: 0, label: "Informe uma taxa maior ou igual a zero." },
 };
 
 export function validateInput(raw: RawForm): ValidationResult {
   const errors: FormErrors = {};
   const values: Record<string, number | null> = {};
+  const hasPricing = raw.pricePerKwh !== undefined || raw.activationFee !== undefined;
 
   (Object.keys(rules) as (keyof RawForm)[]).forEach((key) => {
     const rule = rules[key];
-    const parsed = parseNumberField(raw[key]);
+    if (!hasPricing && (key === "pricePerKwh" || key === "activationFee")) return;
+    const parsed = parseNumberField(raw[key] ?? "");
 
     if (parsed.status === "empty") {
       if (rule.required) errors[key] = "Campo obrigatório.";
@@ -63,7 +71,7 @@ export function validateInput(raw: RawForm): ValidationResult {
     const aboveMax = rule.max !== undefined && v > rule.max;
     const notInteger = rule.integer && !Number.isInteger(v);
 
-    if (belowMin || aboveMax || notInteger) {
+    if (!Number.isFinite(v) || belowMin || aboveMax || notInteger) {
       errors[key] = rule.label;
       return;
     }
@@ -72,6 +80,8 @@ export function validateInput(raw: RawForm): ValidationResult {
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
+  const pricePerKwh = values.pricePerKwh;
+  const activationFee = values.activationFee;
   return {
     ok: true,
     value: {
@@ -80,6 +90,9 @@ export function validateInput(raw: RawForm): ValidationResult {
       targetMonths: values.targetMonths as number,
       plugInVisitsPerDay: values.plugInVisitsPerDay,
       totalKw: values.totalKw,
+      ...(typeof pricePerKwh === "number" && typeof activationFee === "number"
+        ? { pricing: { pricePerKwh, activationFee, reference: null } }
+        : {}),
     },
   };
 }
@@ -92,5 +105,9 @@ export function toRawForm(value: ValidForm): RawForm {
     targetMonths: text(value.targetMonths),
     plugInVisitsPerDay: text(value.plugInVisitsPerDay),
     totalKw: text(value.totalKw),
+    ...(value.pricing && {
+      pricePerKwh: text(value.pricing.pricePerKwh),
+      activationFee: text(value.pricing.activationFee),
+    }),
   };
 }

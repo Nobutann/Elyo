@@ -4,6 +4,7 @@ import {
   type KeyValueStorage,
 } from "@/lib/storage";
 import type { ValidForm } from "@/lib/validate";
+import { defaultAssumptions } from "@/lib/defaults";
 
 function memoryStorage(): KeyValueStorage {
   const data = new Map<string, string>();
@@ -44,6 +45,31 @@ describe("simulation store", () => {
     const saved = store.save({ ...input, plugInVisitsPerDay: null, totalKw: null });
     expect(store.get(saved.id)?.input.plugInVisitsPerDay).toBeNull();
     expect(store.get(saved.id)?.input.totalKw).toBeNull();
+  });
+
+  it("preserves the price source and the assumptions used when a simulation is reopened", () => {
+    const inputWithReference: ValidForm = {
+      ...input,
+      pricing: {
+        pricePerKwh: 1.5,
+        activationFee: 0,
+        reference: {
+          id: "veneza-jato",
+          station: "Veneza Jato",
+          publisher: "Vatts",
+          url: "https://vatts.com.br/eletropostos/pe/recife/veneza-jato/",
+          pricePerKwh: 1.5,
+          activationFee: null,
+          collectedAt: "2026-12-08T12:00:00Z",
+          publishedDate: null,
+        },
+      },
+    };
+    const assumptions = { ...defaultAssumptions, energyAndFeesPerKwh: 1.25 };
+    const saved = createSimulationStore(storage).save(inputWithReference, assumptions);
+    const opened = createSimulationStore(storage).get(saved.id);
+    expect(opened?.input.pricing).toEqual(inputWithReference.pricing);
+    expect(opened?.assumptions?.energyAndFeesPerKwh).toBe(1.25);
   });
 
   it("lists newest first and never overwrites older versions", () => {
