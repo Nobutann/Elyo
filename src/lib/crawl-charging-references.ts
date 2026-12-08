@@ -1,4 +1,5 @@
 import type { ChargingReference, ChargingReferenceReport } from "./charging-references";
+import { fetchPublicResource } from "./public-resource";
 
 const recifeDirectory = "https://vatts.com.br/eletropostos/pe/recife/";
 const extraStationsLimit = 2;
@@ -16,30 +17,7 @@ const espinheiro = {
 type Source = Pick<ChargingReference, "id" | "station" | "publisher" | "url">;
 
 async function fetchHtml(url: string, request: typeof fetch): Promise<string> {
-  const response = await request(url, {
-    headers: { Accept: "text/html" },
-    redirect: "error",
-    signal: AbortSignal.timeout(5_000),
-  });
-  if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) {
-    await response.body?.cancel();
-    throw new Error(`Página indisponível (${response.status})`);
-  }
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("Página sem conteúdo");
-  const decoder = new TextDecoder();
-  let html = "";
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return html + decoder.decode();
-    bytes += value.byteLength;
-    if (bytes > 3_000_000) {
-      await reader.cancel();
-      throw new Error("Página excede o limite de tamanho");
-    }
-    html += decoder.decode(value, { stream: true });
-  }
+  return new TextDecoder().decode(await fetchPublicResource(url, "text/html", request));
 }
 
 function visibleText(html: string): string {

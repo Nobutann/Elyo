@@ -16,6 +16,8 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+A consulta da tarifa comercial B3 da Neoenergia Pernambuco usa o comando `pdftotext` (pacote `poppler-utils` no Debian/Ubuntu). As imagens Docker de desenvolvimento e produção já incluem o pacote. No resultado da consulta, a tarifa-base publicada e os adicionais informados no simulador compõem o custo variável por kWh.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

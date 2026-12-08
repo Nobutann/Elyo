@@ -1,12 +1,14 @@
 import type { ScaleComparison } from "@/lib/results";
 import { adoptionScenarios, flagLabel, formatBRL, formatMonths } from "@/lib/results";
 import type { ChargingPricing } from "@/lib/charging-references";
+import { formatCostPerKwh, type EnergyCosts } from "@/lib/energy-tariff";
 
 type Props = {
   comparison: ScaleComparison[];
   budget: number;
   targetMonths: number;
   pricing?: ChargingPricing;
+  energyCosts?: EnergyCosts;
 };
 
 const tariffBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -15,7 +17,7 @@ function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-export default function ScaleResults({ comparison, budget, targetMonths, pricing }: Props) {
+export default function ScaleResults({ comparison, budget, targetMonths, pricing, energyCosts }: Props) {
   const main = comparison[0];
   const mainEvaluation = main.scenarios[1].evaluation;
 
@@ -30,6 +32,14 @@ export default function ScaleResults({ comparison, budget, targetMonths, pricing
           {pricing.activationFee > 0 && ` e ${tariffBRL.format(pricing.activationFee)} por ativação`}
           {pricing.reference && (
             <> · <a className="text-brand-purple underline" href={pricing.reference.url}>{pricing.reference.station}</a></>
+          )}
+        </p>
+      )}
+      {energyCosts && (
+        <p className="mt-2 text-sm text-mist/80">
+          Energia e custos variáveis usados de {formatCostPerKwh.format(energyCosts.basePerKwh + energyCosts.extrasPerKwh)}/kWh
+          {energyCosts.reference && (
+            <> · <a className="text-brand-purple underline" href={energyCosts.reference.url}>Tarifa-base B3 da Neoenergia PE</a></>
           )}
         </p>
       )}

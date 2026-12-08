@@ -1,5 +1,6 @@
 import { parseNumberField } from "./form";
 import type { ChargingPricing } from "./charging-references";
+import type { EnergyCosts } from "./energy-tariff";
 
 export type RawForm = {
   usableSpots: string;
@@ -9,6 +10,8 @@ export type RawForm = {
   totalKw: string;
   pricePerKwh?: string;
   activationFee?: string;
+  energyBasePerKwh?: string;
+  energyExtrasPerKwh?: string;
 };
 
 export type ValidForm = {
@@ -18,6 +21,7 @@ export type ValidForm = {
   plugInVisitsPerDay: number | null;
   totalKw: number | null;
   pricing?: ChargingPricing;
+  energyCosts?: EnergyCosts;
 };
 
 export type FormErrors = Partial<Record<keyof RawForm, string>>;
@@ -43,16 +47,20 @@ const rules: Record<keyof RawForm, Rule> = {
   totalKw: { required: false, min: 0, minExclusive: true, label: "Informe uma potência maior que zero." },
   pricePerKwh: { required: true, min: 0, label: "Informe um preço maior ou igual a zero." },
   activationFee: { required: true, min: 0, label: "Informe uma taxa maior ou igual a zero." },
+  energyBasePerKwh: { required: true, min: 0, label: "Informe um custo maior ou igual a zero." },
+  energyExtrasPerKwh: { required: true, min: 0, label: "Informe um adicional maior ou igual a zero." },
 };
 
 export function validateInput(raw: RawForm): ValidationResult {
   const errors: FormErrors = {};
   const values: Record<string, number | null> = {};
   const hasPricing = raw.pricePerKwh !== undefined || raw.activationFee !== undefined;
+  const hasEnergyCosts = raw.energyBasePerKwh !== undefined || raw.energyExtrasPerKwh !== undefined;
 
   (Object.keys(rules) as (keyof RawForm)[]).forEach((key) => {
     const rule = rules[key];
     if (!hasPricing && (key === "pricePerKwh" || key === "activationFee")) return;
+    if (!hasEnergyCosts && (key === "energyBasePerKwh" || key === "energyExtrasPerKwh")) return;
     const parsed = parseNumberField(raw[key] ?? "");
 
     if (parsed.status === "empty") {
@@ -82,6 +90,12 @@ export function validateInput(raw: RawForm): ValidationResult {
 
   const pricePerKwh = values.pricePerKwh;
   const activationFee = values.activationFee;
+  const basePerKwh = values.energyBasePerKwh;
+  const extrasPerKwh = values.energyExtrasPerKwh;
+  if (typeof basePerKwh === "number" && typeof extrasPerKwh === "number" &&
+      !Number.isFinite(basePerKwh + extrasPerKwh)) {
+    return { ok: false, errors: { energyExtrasPerKwh: "Informe um custo total válido." } };
+  }
   return {
     ok: true,
     value: {
@@ -92,6 +106,9 @@ export function validateInput(raw: RawForm): ValidationResult {
       totalKw: values.totalKw,
       ...(typeof pricePerKwh === "number" && typeof activationFee === "number"
         ? { pricing: { pricePerKwh, activationFee, reference: null } }
+        : {}),
+      ...(typeof basePerKwh === "number" && typeof extrasPerKwh === "number"
+        ? { energyCosts: { basePerKwh, extrasPerKwh, reference: null } }
         : {}),
     },
   };
@@ -108,6 +125,10 @@ export function toRawForm(value: ValidForm): RawForm {
     ...(value.pricing && {
       pricePerKwh: text(value.pricing.pricePerKwh),
       activationFee: text(value.pricing.activationFee),
+    }),
+    ...(value.energyCosts && {
+      energyBasePerKwh: text(value.energyCosts.basePerKwh),
+      energyExtrasPerKwh: text(value.energyCosts.extrasPerKwh),
     }),
   };
 }
