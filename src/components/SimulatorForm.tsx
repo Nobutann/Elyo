@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { validateInput, type FormErrors, type RawForm, type ValidForm } from "@/lib/validate";
 import type { ChargingReference, ChargingReferenceReport } from "@/lib/charging-references";
+import { formatCostPerKwh, type EnergyTariff } from "@/lib/energy-tariff";
+import { defaultAssumptions } from "@/lib/defaults";
 
 const initial: RawForm = {
   usableSpots: "2",
@@ -63,7 +65,9 @@ function Field({ id, label, hint, value, error, onChange }: FieldProps) {
 type SimulatorFormProps = {
   initialValues?: RawForm;
   initialReference?: ChargingReference | null;
+  initialEnergyReference?: EnergyTariff | null;
   defaultPrice: number;
+  defaultEnergyAndFees: number;
   onSubmit: (value: ValidForm) => void;
   onInvalid: () => void;
 };
@@ -71,14 +75,19 @@ type SimulatorFormProps = {
 export default function SimulatorForm({
   initialValues,
   initialReference,
+  initialEnergyReference,
   defaultPrice,
+  defaultEnergyAndFees,
   onSubmit,
   onInvalid,
 }: SimulatorFormProps) {
+  const usesStudyCost = defaultEnergyAndFees === defaultAssumptions.energyAndFeesPerKwh;
   const [form, setForm] = useState<RawForm>({
     ...initial,
     pricePerKwh: String(defaultPrice),
     activationFee: "0",
+    energyBasePerKwh: usesStudyCost ? "1" : String(defaultEnergyAndFees),
+    energyExtrasPerKwh: usesStudyCost ? "0.10" : "0",
     ...initialValues,
   });
   const [errors, setErrors] = useState<FormErrors>({});
@@ -86,6 +95,23 @@ export default function SimulatorForm({
   const [report, setReport] = useState<ChargingReferenceReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [energyReference, setEnergyReference] = useState(initialEnergyReference ?? null);
+  const [energyStatus, setEnergyStatus] = useState<"idle" | "loading" | "error">("idle");
+
+  async function applyEnergyTariff() {
+    setEnergyStatus("loading");
+    try {
+      const response = await fetch("/api/energy-tariff");
+      if (!response.ok) throw new Error("Falha na consulta");
+      const { tariff }: { tariff: EnergyTariff } = await response.json();
+      setEnergyReference(tariff);
+      setForm((prev) => ({ ...prev, energyBasePerKwh: String(tariff.ratePerKwh) }));
+      setErrors((prev) => ({ ...prev, energyBasePerKwh: undefined }));
+      setEnergyStatus("idle");
+    } catch {
+      setEnergyStatus("error");
+    }
+  }
 
   async function loadReferences() {
     setLoading(true);
@@ -116,6 +142,7 @@ export default function SimulatorForm({
   function handleChange(id: keyof RawForm, value: string) {
     setForm((prev) => ({ ...prev, [id]: value }));
     if (id === "pricePerKwh" || id === "activationFee") setReference(null);
+    if (id === "energyBasePerKwh") setEnergyReference(null);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -128,7 +155,11 @@ export default function SimulatorForm({
     }
     setErrors({});
     const { value } = validation;
-    onSubmit(value.pricing ? { ...value, pricing: { ...value.pricing, reference } } : value);
+    onSubmit({
+      ...value,
+      ...(value.pricing && { pricing: { ...value.pricing, reference } }),
+      ...(value.energyCosts && { energyCosts: { ...value.energyCosts, reference: energyReference } }),
+    });
   }
 
   return (
@@ -206,6 +237,37 @@ export default function SimulatorForm({
         ) : form.pricePerKwh === String(defaultPrice) && form.activationFee === "0" && (
           <p className="text-sm text-mist/70">Os valores iniciais vêm do estudo e podem ser editados.</p>
         )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-mist/15 bg-ink/70 p-6 backdrop-blur md:col-span-2">
+        <legend className="px-2 text-lg font-bold text-brand-purple">Custo de energia</legend>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={applyEnergyTariff}
+            disabled={energyStatus === "loading"}
+            className="rounded-lg border border-brand-purple px-4 py-2 font-bold text-brand-purple transition hover:bg-brand-purple/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange disabled:opacity-60"
+          >
+            {energyStatus === "loading" ? "Consultando tarifa…" : "Usar tarifa B3 da Neoenergia PE"}
+          </button>
+          <p className="text-sm text-mist/70">Referência comercial convencional de baixa tensão.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="energyBasePerKwh" label="Custo-base da energia (R$/kWh)" value={form.energyBasePerKwh ?? ""} error={errors.energyBasePerKwh} onChange={handleChange} />
+          <Field id="energyExtrasPerKwh" label="Adicionais e taxas variáveis (R$/kWh)" hint="Inclua tributos, bandeiras e taxas que ainda não estejam no custo-base informado." value={form.energyExtrasPerKwh ?? ""} error={errors.energyExtrasPerKwh} onChange={handleChange} />
+        </div>
+        <div role="status" className="text-sm text-mist/80 empty:hidden">
+          {energyStatus === "error" && <p>Tarifa pública indisponível. Preencha o custo pela sua fatura ou tente novamente.</p>}
+          {energyReference && (
+            <p>
+              <a className="text-brand-purple underline" href={energyReference.url}>Tabela da Neoenergia Pernambuco</a>
+              {" · "}TUSD de {formatCostPerKwh.format(energyReference.tusdPerKwh)} e TE de {formatCostPerKwh.format(energyReference.tePerKwh)} por kWh.
+              {" "}Vigência de {energyReference.validFrom.split("-").reverse().join("/")} a {energyReference.validUntil.split("-").reverse().join("/")}.
+              {" "}Consulta em {new Date(energyReference.collectedAt).toLocaleDateString("pt-BR", { timeZone: "America/Recife" })}.
+              {" "}Confira os adicionais na fatura.
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <div className="md:col-span-2">

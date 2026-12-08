@@ -23,6 +23,9 @@ function run(v: ValidForm, assumptions = defaultAssumptions): Outcome {
       ...assumptions,
       pricePerKwh: v.pricing?.pricePerKwh ?? assumptions.pricePerKwh,
       activationFee: v.pricing?.activationFee,
+      energyAndFeesPerKwh: v.energyCosts
+        ? v.energyCosts.basePerKwh + v.energyCosts.extrasPerKwh
+        : assumptions.energyAndFeesPerKwh,
       plugInVisitsPerDay: v.plugInVisitsPerDay,
       totalKw: v.totalKw,
       budget: v.budget,
@@ -75,7 +78,9 @@ export default function Simulator() {
         key={formKey}
         initialValues={opened ? toRawForm(opened.input) : undefined}
         initialReference={opened?.input.pricing?.reference}
+        initialEnergyReference={opened?.input.energyCosts?.reference}
         defaultPrice={opened?.assumptions?.pricePerKwh ?? defaultAssumptions.pricePerKwh}
+        defaultEnergyAndFees={opened?.assumptions?.energyAndFeesPerKwh ?? defaultAssumptions.energyAndFeesPerKwh}
         onSubmit={handleSubmit}
         onInvalid={() => setOutcome(null)}
       />
@@ -87,6 +92,7 @@ export default function Simulator() {
             budget={outcome.input.budget}
             targetMonths={outcome.input.targetMonths}
             pricing={outcome.input.pricing}
+            energyCosts={outcome.input.energyCosts}
           />
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <button
