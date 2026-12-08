@@ -1,27 +1,37 @@
+import { useState } from "react";
 import type { ScaleComparison } from "@/lib/results";
 import { adoptionScenarios, flagLabel, formatBRL, formatMonths } from "@/lib/results";
 import { formatCostPerKwh } from "@/lib/energy-tariff";
-import { demandOrigins, formatEstablishment, powerOrigins } from "@/lib/site";
+import { formatEstablishment } from "@/lib/site";
+import type { defaultAssumptions } from "@/lib/defaults";
+import { assessViability, viabilityStates } from "@/lib/viability";
 import type { ValidForm } from "@/lib/validate";
 
 type Props = {
   comparison: ScaleComparison[];
   input: ValidForm;
+  assumptions: typeof defaultAssumptions;
 };
 
 const tariffBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+const viabilityColors: Record<keyof typeof viabilityStates, string> = {
+  compatible: "border-emerald-300/40 text-emerald-300",
+  adjustment: "border-brand-orange/70 text-brand-orange",
+  pending: "border-mist/25 text-mist/80",
+};
 
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-export default function ScaleResults({ comparison, input }: Props) {
-  const main = comparison[0];
+export default function ScaleResults({ comparison, input, assumptions }: Props) {
+  const [selectedPoints, setSelectedPoints] = useState(comparison[0].points);
+  const main = comparison.find((scale) => scale.points === selectedPoints) ?? comparison[0];
   const mainEvaluation = main.scenarios[1].evaluation;
-  const { budget, targetMonths, pricing, energyCosts, establishment, plugInVisitsPerDay, totalKw, demandOrigin, powerOrigin } = input;
+  const { budget, targetMonths, pricing, energyCosts, establishment } = input;
   const demandPending = mainEvaluation.flags.includes("needs_demand_measurement");
-  const conditional = totalKw === null || powerOrigin !== "confirmed";
+  const blocked = mainEvaluation.flags.includes("not_enough_spots");
+  const assessment = assessViability(input, main, assumptions);
   const location = establishment && formatEstablishment(establishment);
 
   return (
@@ -50,86 +60,83 @@ export default function ScaleResults({ comparison, input }: Props) {
         </p>
       )}
 
-      <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-          <dt className="font-bold text-brand-purple">Demanda local</dt>
-          <dd className="mt-2 text-sm text-mist/80">
-            {plugInVisitsPerDay === null
-              ? "Visitas diárias ainda não informadas."
-              : `${number.format(plugInVisitsPerDay)} visitas/dia · ${demandOrigin ? demandOrigins[demandOrigin] : "Origem não registrada"}`}
-            {demandPending && <p className="mt-2">Projeção de vendas pendente. Conte as visitas de elétricos em dias representativos para calcular as vendas.</p>}
-            {!demandPending && !demandOrigin && <p className="mt-2">Confirme a contagem usada nesta simulação.</p>}
-          </dd>
+      <section aria-labelledby="viability-title" className="mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 id="viability-title" className="text-lg font-bold text-brand-purple">Triagem preliminar</h3>
+          <div className="flex items-center gap-2">
+            <label htmlFor="viability-scale" className="text-sm text-mist/80">Escala avaliada</label>
+            <select
+              id="viability-scale"
+              value={main.points}
+              onChange={(event) => setSelectedPoints(Number(event.target.value))}
+              className="rounded-lg border border-mist/25 bg-ink px-3 py-2 text-mist outline-none focus:ring-2 focus:ring-brand-orange"
+            >
+              {comparison.map((scale) => (
+                <option key={scale.points} value={scale.points}>{scale.points} pontos</option>
+              ))}
+            </select>
+          </div>
         </div>
-        <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-          <dt className="font-bold text-brand-purple">Potência disponível no pico</dt>
-          <dd className="mt-2 text-sm text-mist/80">
-            {totalKw === null
-              ? "Potência ainda não informada."
-              : `${number.format(totalKw)} kW · ${powerOrigin ? powerOrigins[powerOrigin] : "Origem não registrada"}`}
-            {conditional && (
-              <p className="mt-2">
-                <strong className="text-brand-orange">Resultado condicional.</strong>{" "}
-                {totalKw === null && "O cálculo assume que cada carregador pode usar sua potência nominal. "}
-                Confirme a capacidade disponível em vistoria ou no projeto elétrico.
-              </p>
-            )}
-          </dd>
-        </div>
-      </dl>
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+          {assessment.map(({ id, title, status, reason, action }) => (
+            <li key={id} className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-bold text-mist">{title}</h4>
+                <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${viabilityColors[status]}`}>
+                  {viabilityStates[status]}
+                </span>
+              </div>
+              <p className="mt-3 text-sm text-mist/80">{reason}</p>
+              <p className="mt-2 text-sm text-mist/80"><strong className="text-mist">Próxima ação.</strong> {action}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section aria-labelledby="summary-title" className="mt-6">
         <h3 id="summary-title" className="text-lg font-bold text-brand-purple">
           Resumo para {main.points} pontos
         </h3>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-            <dt className="text-sm text-mist/70">Seu teto de investimento</dt>
-            <dd className="mt-1 text-2xl font-bold">{formatBRL(budget)}</dd>
-          </div>
-          <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-            <dt className="text-sm text-mist/70">Custo estimado da alternativa</dt>
-            <dd className="mt-1 text-2xl font-bold">{formatBRL(main.capex)}</dd>
-          </div>
-          <div className="rounded-2xl border border-brand-orange bg-ink/70 p-5 backdrop-blur">
-            <dt className="text-sm text-mist/70">
-              Investimento máximo para a meta de {targetMonths} meses
-            </dt>
-            <dd className="mt-1 text-2xl font-bold text-brand-orange">
-              {mainEvaluation.maxInvestment === null
-                ? "aguardando dados de demanda"
-                : formatBRL(mainEvaluation.maxInvestment)}
-            </dd>
-          </div>
-          <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-            <dt className="text-sm text-mist/70">Recargas necessárias por mês</dt>
-            <dd className="mt-1 text-2xl font-bold">
-              {main.requiredSessionsPerMonth === null
-                ? "nenhuma meta recupera o investimento"
-                : main.requiredSessionsPerMonth}
-            </dd>
-          </div>
-          <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-            <dt className="text-sm text-mist/70">Adesão exigida</dt>
-            <dd className="mt-1 text-2xl font-bold">
-              {main.requiredAdoption !== null && percent(main.requiredAdoption)}
-              {main.requiredAdoption === null && (
-                demandPending ? "aguardando contagem" : "indisponível neste cenário"
-              )}
-            </dd>
-          </div>
-        </dl>
-        {mainEvaluation.flags.length > 0 && (
-          <ul aria-label="Alertas" className="mt-4 flex flex-wrap gap-2">
-            {mainEvaluation.flags.map((flag) => (
-              <li
-                key={flag}
-                className="rounded-full border border-brand-purple/60 bg-brand-purple/15 px-3 py-1 text-sm"
-              >
-                {flagLabel(flag)}
-              </li>
-            ))}
-          </ul>
+        {blocked ? (
+          <p className="mt-4 text-sm text-mist/80">Projeção bloqueada. Esta escala excede as vagas aproveitáveis do local.</p>
+        ) : (
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+              <dt className="text-sm text-mist/70">Seu teto de investimento</dt>
+              <dd className="mt-1 text-2xl font-bold">{formatBRL(budget)}</dd>
+            </div>
+            <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+              <dt className="text-sm text-mist/70">Custo estimado da alternativa</dt>
+              <dd className="mt-1 text-2xl font-bold">{formatBRL(main.capex)}</dd>
+            </div>
+            <div className="rounded-2xl border border-brand-orange bg-ink/70 p-5 backdrop-blur">
+              <dt className="text-sm text-mist/70">
+                Investimento máximo para a meta de {targetMonths} meses
+              </dt>
+              <dd className="mt-1 text-2xl font-bold text-brand-orange">
+                {mainEvaluation.maxInvestment === null
+                  ? "aguardando dados de demanda"
+                  : formatBRL(mainEvaluation.maxInvestment)}
+              </dd>
+            </div>
+            <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+              <dt className="text-sm text-mist/70">Recargas necessárias por mês</dt>
+              <dd className="mt-1 text-2xl font-bold">
+                {main.requiredSessionsPerMonth === null
+                  ? "nenhuma meta recupera o investimento"
+                  : main.requiredSessionsPerMonth}
+              </dd>
+            </div>
+            <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
+              <dt className="text-sm text-mist/70">Adesão exigida</dt>
+              <dd className="mt-1 text-2xl font-bold">
+                {main.requiredAdoption !== null && percent(main.requiredAdoption)}
+                {main.requiredAdoption === null && (
+                  demandPending ? "aguardando contagem" : "indisponível neste cenário"
+                )}
+              </dd>
+            </div>
+          </dl>
         )}
       </section>
 
@@ -152,7 +159,7 @@ export default function ScaleResults({ comparison, input }: Props) {
                     Adesão {percent(a)}
                   </th>
                 ))}
-                <th scope="col" className="px-4 py-3 font-medium">Alertas</th>
+                <th scope="col" className="px-4 py-3 font-medium">Alertas a 30% de adesão</th>
               </tr>
             </thead>
             <tbody>
@@ -162,34 +169,42 @@ export default function ScaleResults({ comparison, input }: Props) {
                   <tr key={scale.points} className="border-b border-mist/10 align-top last:border-0">
                     <th scope="row" className="px-4 py-3 font-bold">{scale.points}</th>
                     <td className="px-4 py-3">{formatBRL(scale.capex)}</td>
-                    {scale.scenarios.map(({ adoption, evaluation }) => (
-                      <td key={adoption} className="px-4 py-3">
-                        {evaluation.result === null ? (
-                          <span className="text-mist/60">pendente</span>
-                        ) : (
-                          <>
-                            <span
-                              className={
-                                evaluation.result.monthlyBalance < 0
-                                  ? "font-bold text-red-300"
-                                  : "font-bold text-emerald-300"
-                              }
-                            >
-                              {formatBRL(evaluation.result.monthlyBalance)}/mês
-                            </span>
-                            <br />
-                            <span className="text-mist/70">
-                              {formatMonths(evaluation.result.paybackMonths)}
-                            </span>
-                          </>
-                        )}
+                    {flags.includes("not_enough_spots") ? (
+                      <td colSpan={scale.scenarios.length + 1} className="px-4 py-3 text-mist/80">
+                        Projeção bloqueada por vagas insuficientes
                       </td>
-                    ))}
-                    <td className="px-4 py-3 text-mist/80">
-                      {flags.length === 0
-                        ? "nenhum"
-                        : flags.map(flagLabel).join("; ")}
-                    </td>
+                    ) : (
+                      <>
+                        {scale.scenarios.map(({ adoption, evaluation }) => (
+                          <td key={adoption} className="px-4 py-3">
+                            {evaluation.result === null ? (
+                              <span className="text-mist/60">pendente</span>
+                            ) : (
+                              <>
+                                <span
+                                  className={
+                                    evaluation.result.monthlyBalance < 0
+                                      ? "font-bold text-red-300"
+                                      : "font-bold text-emerald-300"
+                                  }
+                                >
+                                  {formatBRL(evaluation.result.monthlyBalance)}/mês
+                                </span>
+                                <br />
+                                <span className="text-mist/70">
+                                  {formatMonths(evaluation.result.paybackMonths)}
+                                </span>
+                              </>
+                            )}
+                          </td>
+                        ))}
+                        <td className="px-4 py-3 text-mist/80">
+                          {flags.length === 0
+                            ? "nenhum"
+                            : flags.map(flagLabel).join("; ")}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 );
               })}

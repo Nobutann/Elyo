@@ -1,7 +1,7 @@
 import { parseNumberField } from "./form";
 import type { ChargingPricing } from "./charging-references";
 import type { EnergyCosts } from "./energy-tariff";
-import { demandOrigins, establishmentTypes, powerOrigins, states, type Establishment } from "./site";
+import { accessConditions, demandOrigins, establishmentTypes, powerOrigins, states, type Establishment } from "./site";
 
 export type RawForm = {
   usableSpots: string;
@@ -18,6 +18,7 @@ export type RawForm = {
   establishmentType?: string;
   demandOrigin?: string;
   powerOrigin?: string;
+  accessCondition?: string;
 };
 
 export type ValidForm = {
@@ -31,6 +32,7 @@ export type ValidForm = {
   establishment?: Establishment;
   demandOrigin?: keyof typeof demandOrigins;
   powerOrigin?: keyof typeof powerOrigins;
+  accessCondition?: keyof typeof accessConditions;
 };
 
 export type FormErrors = Partial<Record<keyof RawForm, string>>;
@@ -48,7 +50,7 @@ type Rule = {
   label: string;
 };
 
-type NumberField = Exclude<keyof RawForm, "city" | "state" | "establishmentType" | "demandOrigin" | "powerOrigin">;
+type NumberField = Exclude<keyof RawForm, "city" | "state" | "establishmentType" | "demandOrigin" | "powerOrigin" | "accessCondition">;
 
 const rules: Record<NumberField, Rule> = {
   usableSpots: { required: true, integer: true, min: 1, label: "Informe um número inteiro de vagas (mínimo 1)." },
@@ -105,6 +107,10 @@ export function validateInput(raw: RawForm): ValidationResult {
   if (raw.establishmentType && !establishmentType) {
     errors.establishmentType = "Escolha um tipo da lista.";
   }
+  const accessCondition = selectOption(raw.accessCondition, accessConditions);
+  if (raw.accessCondition && !accessCondition) {
+    errors.accessCondition = "Escolha uma condição da lista.";
+  }
 
   const demandOrigin = selectOption(raw.demandOrigin, demandOrigins);
   if (values.plugInVisitsPerDay != null && raw.demandOrigin !== undefined && !demandOrigin) {
@@ -138,6 +144,7 @@ export function validateInput(raw: RawForm): ValidationResult {
       }),
       ...(values.plugInVisitsPerDay !== null && demandOrigin && { demandOrigin }),
       ...(values.totalKw !== null && powerOrigin && { powerOrigin }),
+      ...(accessCondition && { accessCondition }),
       ...(typeof pricePerKwh === "number" && typeof activationFee === "number"
         ? { pricing: { pricePerKwh, activationFee, reference: null } }
         : {}),
@@ -167,6 +174,7 @@ export function toRawForm(value: ValidForm): RawForm {
     }),
     ...(value.demandOrigin && { demandOrigin: value.demandOrigin }),
     ...(value.powerOrigin && { powerOrigin: value.powerOrigin }),
+    ...(value.accessCondition && { accessCondition: value.accessCondition }),
     ...(value.pricing && {
       pricePerKwh: text(value.pricing.pricePerKwh),
       activationFee: text(value.pricing.activationFee),

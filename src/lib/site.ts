@@ -17,6 +17,11 @@ export const powerOrigins = {
   estimated: "Estimativa do estabelecimento",
 };
 
+export const accessConditions = {
+  available: "Acesso e circulação disponíveis",
+  restricted: "Acesso ou circulação requer ajuste",
+};
+
 export type Establishment = {
   city: string;
   state: string;

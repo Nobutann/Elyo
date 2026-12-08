@@ -242,6 +242,10 @@ export function evaluateScenario(input: EvaluateInput): EvaluateResult {
   const hasDemand = input.plugInVisitsPerDay !== null && input.adoption !== null;
   if (!hasDemand) flags.push("needs_demand_measurement");
 
+  if (flags.includes("not_enough_spots")) {
+    return { result: null, flags, requiredSessionsPerDay: Number.POSITIVE_INFINITY, maxInvestment: null };
+  }
+
   // A margem usa a potência conhecida. Se a potência disponível for desconhecida, usa a potência do ponto.
   const effectiveKw = input.totalKw ?? input.pointKw * input.points;
   const kwh = energyPerSession({
