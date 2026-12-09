@@ -1,6 +1,7 @@
 import { parseNumberField } from "./form";
 import type { ChargingPricing } from "./charging-references";
 import type { EnergyCosts } from "./energy-tariff";
+import type { AppliedQuote } from "./quotes";
 import { accessConditions, demandOrigins, establishmentTypes, powerOrigins, states, type Establishment } from "./site";
 
 export type RawForm = {
@@ -33,6 +34,7 @@ export type ValidForm = {
   demandOrigin?: keyof typeof demandOrigins;
   powerOrigin?: keyof typeof powerOrigins;
   accessCondition?: keyof typeof accessConditions;
+  quote?: AppliedQuote;
 };
 
 export type FormErrors = Partial<Record<keyof RawForm, string>>;

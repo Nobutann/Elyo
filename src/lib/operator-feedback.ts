@@ -1,3 +1,4 @@
+import { listLocalRecords, type LocalRecordStorage } from "./local-records";
 import { createSimulationStore, type KeyValueStorage } from "./storage";
 
 export const operatorDecisions = {
@@ -18,7 +19,6 @@ export type OperatorFeedback = {
   operator: string;
 };
 
-type FeedbackStorage = KeyValueStorage & Pick<Storage, "key" | "length">;
 const prefix = "elyo:operator-feedback:";
 
 function isDecision(value: unknown): value is OperatorDecision {
@@ -46,15 +46,9 @@ function readFeedback(raw: string | null): OperatorFeedback | null {
   return null;
 }
 
-export function listOperatorFeedback(storage: FeedbackStorage): OperatorFeedback[] {
-  const entries: OperatorFeedback[] = [];
-  for (let index = 0; index < storage.length; index += 1) {
-    const key = storage.key(index);
-    if (!key?.startsWith(prefix)) continue;
-    const entry = readFeedback(storage.getItem(key));
-    if (entry) entries.push(entry);
-  }
-  return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+export function listOperatorFeedback(storage: LocalRecordStorage): OperatorFeedback[] {
+  return listLocalRecords(storage, prefix, readFeedback)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
 
 export function isOperatorFeedbackKey(key: string | null): boolean {

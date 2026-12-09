@@ -7,7 +7,7 @@ import SavedList from "./SavedList";
 import { runSimulation, type SimulationOutcome } from "@/lib/simulation";
 import { defaultAssumptions } from "@/lib/defaults";
 import { toRawForm, type ValidForm } from "@/lib/validate";
-import { createSimulationStore, type SavedSimulation } from "@/lib/storage";
+import { createSimulationStore, isSimulationStorageKey, type SavedSimulation } from "@/lib/storage";
 import { createSimulationReport, simulationReportUrl } from "@/lib/report";
 import { scales } from "@/lib/results";
 
@@ -28,12 +28,21 @@ export default function Simulator() {
   );
 
   useEffect(() => {
+    if (!store) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (store) setSaved(store.list());
+    setSaved(store.list());
+    function handleStorage(event: StorageEvent) {
+      if (store && isSimulationStorageKey(event.key)) setSaved(store.list());
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
   }, [store]);
 
   function handleSubmit(v: ValidForm) {
-    setOutcome(runSimulation(v, opened?.assumptions));
+    setOutcome(runSimulation({
+      ...v,
+      ...(opened?.input.quote && { quote: opened.input.quote }),
+    }, opened?.assumptions));
     setSavedReportId(null);
     setSaveFailed(false);
   }

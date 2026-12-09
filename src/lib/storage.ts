@@ -5,6 +5,10 @@ import type { SimulationReport } from "./report";
 export const ENGINE_VERSION = "1";
 const KEY = "elyo:simulations";
 
+export function isSimulationStorageKey(key: string | null): boolean {
+  return key === null || key === KEY;
+}
+
 export type KeyValueStorage = {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
