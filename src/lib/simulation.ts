@@ -24,6 +24,7 @@ export function runSimulation(v: ValidForm, assumptions = defaultAssumptions): S
       budget: v.budget,
       usableSpots: v.usableSpots,
       targetMonths: v.targetMonths,
+      quote: v.quote,
     }),
   };
 }

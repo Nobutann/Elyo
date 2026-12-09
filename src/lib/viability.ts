@@ -129,6 +129,7 @@ function assessEconomics(input: ValidForm, scale: ScaleComparison): Assessment {
   const { adoption, evaluation } = scale.scenarios[1];
   const { flags, result } = evaluation;
   const adoptionLabel = `${Math.round(adoption * 100)}% de adesão`;
+  const quote = input.quote?.points === scale.points ? input.quote : undefined;
   if (flags.includes("not_enough_spots")) {
     return {
       status: "pending",
@@ -139,8 +140,10 @@ function assessEconomics(input: ValidForm, scale: ScaleComparison): Assessment {
   if (flags.includes("over_budget")) {
     return {
       status: "adjustment",
-      reason: `A obra estimada em ${formatBRL(scale.capex)} supera o teto de ${formatBRL(input.budget)}.`,
-      action: "Solicite uma cotação e avalie outra escala ou outro orçamento.",
+      reason: `A obra ${quote ? "cotada" : "estimada"} em ${formatBRL(scale.capex)} supera o teto de ${formatBRL(input.budget)}.`,
+      action: quote
+        ? "Compare outra proposta ou reveja o escopo e o orçamento."
+        : "Solicite uma cotação e avalie outra escala ou outro orçamento.",
     };
   }
   if (result === null || input.totalKw === null || input.powerOrigin !== "confirmed" || input.demandOrigin !== "measured") {
@@ -167,7 +170,9 @@ function assessEconomics(input: ValidForm, scale: ScaleComparison): Assessment {
   return {
     status: "compatible",
     reason: `A obra cabe no orçamento e o retorno projetado é de ${formatMonths(result.paybackMonths)} com ${adoptionLabel}.`,
-    action: "Confirme a cotação, a tarifa da fatura e a adesão antes de decidir pelo investimento.",
+    action: quote
+      ? "Confirme a vigência da proposta, a tarifa da fatura e a adesão antes de decidir pelo investimento."
+      : "Confirme a cotação, a tarifa da fatura e a adesão antes de decidir pelo investimento.",
   };
 }
 

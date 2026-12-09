@@ -1,4 +1,5 @@
 import { evaluateScenario, baseCapex, type EvaluateInput, type EvaluateResult, type Flag } from "./calc";
+import type { AppliedQuote } from "./quotes";
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -47,7 +48,9 @@ export function requiredAdoption(
 export const scales = [2, 4, 8, 10];
 export const adoptionScenarios = [0.1, 0.3, 0.6];
 
-export type ComparisonInput = Omit<EvaluateInput, "points" | "adoption" | "capex">;
+export type ComparisonInput = Omit<EvaluateInput, "points" | "adoption" | "capex"> & {
+  quote?: AppliedQuote;
+};
 
 export type ScaleComparison = {
   points: number;
@@ -57,11 +60,16 @@ export type ScaleComparison = {
   scenarios: { adoption: number; evaluation: EvaluateResult }[];
 };
 
-export function compareScales(input: ComparisonInput): ScaleComparison[] {
+export function compareScales({ quote, ...input }: ComparisonInput): ScaleComparison[] {
   return scales.map((points) => {
+    const terms = quote?.points === points ? quote : undefined;
+    const capex = terms?.installationCost ?? baseCapex(points);
+    const fixedCosts = terms
+      ? { fixedPerSite: terms.monthlyFixedCost, fixedPerPoint: 0 }
+      : { fixedPerSite: input.fixedPerSite, fixedPerPoint: input.fixedPerPoint };
     const scenarios = adoptionScenarios.map((adoption) => ({
       adoption,
-      evaluation: evaluateScenario({ ...input, points, adoption }),
+      evaluation: evaluateScenario({ ...input, ...fixedCosts, points, adoption, capex }),
     }));
 
     const perDay = scenarios[0].evaluation.requiredSessionsPerDay;
@@ -71,7 +79,7 @@ export function compareScales(input: ComparisonInput): ScaleComparison[] {
 
     return {
       points,
-      capex: baseCapex(points),
+      capex,
       requiredSessionsPerMonth: perMonth,
       requiredAdoption:
         perMonth === null

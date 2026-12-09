@@ -10,6 +10,8 @@ import { accessConditions, demandOrigins, formatEstablishment, powerOrigins } fr
 import { createSimulationStore, type SavedSimulation } from "@/lib/storage";
 import { viabilityStates } from "@/lib/viability";
 import OperatorFeedbackPanel from "./OperatorFeedback";
+import QuotePanel from "./QuotePanel";
+import { formatQuoteMoney } from "@/lib/quotes";
 import styles from "./SimulationReport.module.css";
 
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Recife" });
@@ -66,6 +68,7 @@ export default function SimulationReportView({ id }: { id: string }) {
   const nominalPower = report.points * assumptions.pointKw;
   const location = input.establishment ? formatEstablishment(input.establishment) : "Estabelecimento não identificado";
   const sourceDate = (iso: string) => date.format(new Date(iso));
+  const quote = input.quote?.points === report.points ? input.quote : undefined;
 
   return (
     <main className={`mx-auto max-w-4xl px-6 py-8 ${styles.report}`}>
@@ -139,7 +142,9 @@ export default function SimulationReportView({ id }: { id: string }) {
         <section aria-labelledby="economics-title" className={`p-6 sm:p-8 ${styles.section} ${styles.economics}`}>
           <h2 id="economics-title" className="text-lg font-bold">Projeção econômica</h2>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Detail label="Obra estimada">{formatBRL(report.capex)}</Detail>
+            <Detail label={quote ? "Obra cotada" : "Obra estimada"}>
+              {quote ? formatQuoteMoney(report.capex) : formatBRL(report.capex)}
+            </Detail>
             <Detail label="Orçamento informado">{formatBRL(input.budget)}</Detail>
             <Detail label="Meta de retorno">{input.targetMonths} meses</Detail>
             {!report.blocked && (
@@ -206,17 +211,27 @@ export default function SimulationReportView({ id }: { id: string }) {
                 </>
               ) : energy ? " Valores usados no formulário." : " Hipótese do estudo."}
             </Detail>
+            {quote && (
+              <Detail label="Proposta aplicada">
+                {quote.provider} · Registrada em {sourceDate(quote.createdAt)}.
+                {quote.scope && <p className="mt-1 whitespace-pre-wrap break-words">{quote.scope}</p>}
+              </Detail>
+            )}
             <Detail label="Custos fixos e margem de estacionamento">
-              {formatBRL(assumptions.fixedPerSite)}/mês por local e {formatBRL(assumptions.fixedPerPoint)}/mês por ponto.
+              {quote
+                ? `${formatQuoteMoney(quote.monthlyFixedCost)}/mês de custos fixos da alternativa.`
+                : `${formatBRL(assumptions.fixedPerSite)}/mês por local e ${formatBRL(assumptions.fixedPerPoint)}/mês por ponto.`}
               {" "}Margem de estacionamento perdida de {formatBRL(assumptions.lostParkingMargin)}/mês.
             </Detail>
             <Detail label="Origem das premissas operacionais">
-              Horário, permanência, dias abertos, potência nominal, perfil de recarga, custos fixos e valor de obra são hipóteses da simulação.
+              Horário, permanência, dias abertos, potência nominal e perfil de recarga são hipóteses da simulação.
+              {!quote && " Custos fixos e valor da obra também são estimados."}
             </Detail>
           </dl>
         </section>
       </article>
       <OperatorFeedbackPanel saved={saved} />
+      <QuotePanel saved={saved} points={report.points} />
     </main>
   );
 }

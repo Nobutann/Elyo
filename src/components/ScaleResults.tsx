@@ -5,6 +5,7 @@ import { formatEstablishment } from "@/lib/site";
 import type { defaultAssumptions } from "@/lib/defaults";
 import { assessViability, viabilityStates } from "@/lib/viability";
 import type { ValidForm } from "@/lib/validate";
+import { formatQuoteMoney } from "@/lib/quotes";
 
 type Props = {
   comparison: ScaleComparison[];
@@ -33,6 +34,7 @@ export default function ScaleResults({ comparison, input, assumptions, selectedP
   const blocked = mainEvaluation.flags.includes("not_enough_spots");
   const assessment = assessViability(input, main, assumptions);
   const location = establishment && formatEstablishment(establishment);
+  const quote = input.quote?.points === main.points ? input.quote : undefined;
 
   return (
     <section aria-labelledby="result-title" className="mt-12">
@@ -97,6 +99,11 @@ export default function ScaleResults({ comparison, input, assumptions, selectedP
         <h3 id="summary-title" className="text-lg font-bold text-brand-purple">
           Resumo para {main.points} pontos
         </h3>
+        {quote && (
+          <p className="mt-2 text-sm text-mist/80">
+            Proposta de {quote.provider} · {formatQuoteMoney(quote.installationCost)} de implantação e {formatQuoteMoney(quote.monthlyFixedCost)}/mês de custos fixos.
+          </p>
+        )}
         {blocked ? (
           <p className="mt-4 text-sm text-mist/80">Projeção bloqueada. Esta escala excede as vagas aproveitáveis do local.</p>
         ) : (
@@ -106,7 +113,7 @@ export default function ScaleResults({ comparison, input, assumptions, selectedP
               <dd className="mt-1 text-2xl font-bold">{formatBRL(budget)}</dd>
             </div>
             <div className="rounded-2xl border border-mist/15 bg-ink/70 p-5 backdrop-blur">
-              <dt className="text-sm text-mist/70">Custo estimado da alternativa</dt>
+              <dt className="text-sm text-mist/70">{quote ? "Valor cotado da alternativa" : "Custo estimado da alternativa"}</dt>
               <dd className="mt-1 text-2xl font-bold">{formatBRL(main.capex)}</dd>
             </div>
             <div className="rounded-2xl border border-brand-orange bg-ink/70 p-5 backdrop-blur">
@@ -153,7 +160,7 @@ export default function ScaleResults({ comparison, input, assumptions, selectedP
             <thead>
               <tr className="border-b border-mist/20 text-mist/80">
                 <th scope="col" className="px-4 py-3 font-medium">Pontos</th>
-                <th scope="col" className="px-4 py-3 font-medium">Obra estimada</th>
+                <th scope="col" className="px-4 py-3 font-medium">Obra</th>
                 {adoptionScenarios.map((a) => (
                   <th scope="col" key={a} className="px-4 py-3 font-medium">
                     Adesão {percent(a)}
@@ -168,7 +175,11 @@ export default function ScaleResults({ comparison, input, assumptions, selectedP
                 return (
                   <tr key={scale.points} className="border-b border-mist/10 align-top last:border-0">
                     <th scope="row" className="px-4 py-3 font-bold">{scale.points}</th>
-                    <td className="px-4 py-3">{formatBRL(scale.capex)}</td>
+                    <td className="px-4 py-3">
+                      {input.quote?.points === scale.points
+                        ? <>{formatQuoteMoney(scale.capex)} <span className="text-mist/70">cotada</span></>
+                        : formatBRL(scale.capex)}
+                    </td>
                     {flags.includes("not_enough_spots") ? (
                       <td colSpan={scale.scenarios.length + 1} className="px-4 py-3 text-mist/80">
                         Projeção bloqueada por vagas insuficientes
