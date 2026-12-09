@@ -17,6 +17,7 @@ export type SavedSimulation = {
   input: ValidForm;
   assumptions?: typeof defaultAssumptions;
   report?: SimulationReport;
+  previousVersionId?: string;
 };
 
 export function createSimulationStore(storage: KeyValueStorage) {
@@ -38,7 +39,7 @@ export function createSimulationStore(storage: KeyValueStorage) {
     get(id: string): SavedSimulation | null {
       return readAll().find((s) => s.id === id) ?? null;
     },
-    save(input: ValidForm, assumptions?: typeof defaultAssumptions, report?: SimulationReport): SavedSimulation {
+    save(input: ValidForm, assumptions?: typeof defaultAssumptions, report?: SimulationReport, previousVersionId?: string): SavedSimulation {
       const saved: SavedSimulation = {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
@@ -46,6 +47,7 @@ export function createSimulationStore(storage: KeyValueStorage) {
         input,
         ...(assumptions && { assumptions }),
         ...(report && { report }),
+        ...(previousVersionId && { previousVersionId }),
       };
       // Mais recente primeiro; versões antigas nunca são sobrescritas.
       storage.setItem(KEY, JSON.stringify([saved, ...readAll()]));

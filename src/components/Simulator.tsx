@@ -15,6 +15,7 @@ export default function Simulator() {
   const [outcome, setOutcome] = useState<SimulationOutcome | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [opened, setOpened] = useState<SavedSimulation | null>(null);
+  const [versionId, setVersionId] = useState<string>();
   const [selectedPoints, setSelectedPoints] = useState(scales[0]);
   const [savedReportId, setSavedReportId] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -41,9 +42,10 @@ export default function Simulator() {
     if (!store || !outcome) return;
     try {
       const report = createSimulationReport(outcome, selectedPoints);
-      const item = store.save(outcome.input, outcome.assumptions, report);
+      const item = store.save(outcome.input, outcome.assumptions, report, versionId);
       setSaved(store.list());
       setSavedReportId(item.id);
+      setVersionId(item.id);
       setSaveFailed(false);
     } catch {
       setSavedReportId(null);
@@ -53,6 +55,7 @@ export default function Simulator() {
 
   function handleOpen(item: SavedSimulation) {
     setOpened(item);
+    setVersionId(item.id);
     setFormKey((k) => k + 1);
     setOutcome(runSimulation(item.input, item.assumptions));
     setSelectedPoints(item.report?.points ?? scales[0]);

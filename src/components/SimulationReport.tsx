@@ -9,6 +9,7 @@ import { flagLabel, formatBRL, formatMonths } from "@/lib/results";
 import { accessConditions, demandOrigins, formatEstablishment, powerOrigins } from "@/lib/site";
 import { createSimulationStore, type SavedSimulation } from "@/lib/storage";
 import { viabilityStates } from "@/lib/viability";
+import OperatorFeedbackPanel from "./OperatorFeedback";
 import styles from "./SimulationReport.module.css";
 
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Recife" });
@@ -215,6 +216,7 @@ export default function SimulationReportView({ id }: { id: string }) {
           </dl>
         </section>
       </article>
+      <OperatorFeedbackPanel saved={saved} />
     </main>
   );
 }
