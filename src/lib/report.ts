@@ -1,13 +1,39 @@
-import type { Flag } from "./calc";
+import type { Flag, SimulateResult } from "./calc";
 import { runSimulation, type SimulationOutcome } from "./simulation";
 import type { SavedSimulation } from "./storage";
 import { assessViability } from "./viability";
 
+export type MonthlyProjection = {
+  sessions: number;
+  soldKwh: number;
+  receipts: number;
+  variableCosts: number;
+  fixedCosts: number;
+};
+
 type ReportScenario = {
   adoption: number;
-  projection: { monthlyBalance: number; paybackMonths: number | null } | null;
+  projection: { monthlyBalance: number; paybackMonths: number | null; monthly?: MonthlyProjection } | null;
   alerts: Flag[];
 };
+
+function monthlyProjection(result: SimulateResult, { input, assumptions }: SimulationOutcome): MonthlyProjection {
+  const sessions = result.servedPerDay * assumptions.daysOpen;
+  const soldKwh = sessions * result.kwhPerSession;
+  const price = input.pricing?.pricePerKwh ?? assumptions.pricePerKwh;
+  const activation = input.pricing?.activationFee ?? 0;
+  const variable = input.energyCosts
+    ? input.energyCosts.basePerKwh + input.energyCosts.extrasPerKwh
+    : assumptions.energyAndFeesPerKwh;
+
+  return {
+    sessions,
+    soldKwh,
+    receipts: soldKwh * price + sessions * activation,
+    variableCosts: soldKwh * variable,
+    fixedCosts: result.fixedCosts + assumptions.lostParkingMargin,
+  };
+}
 
 export type SimulationReport = {
   points: number;
@@ -37,6 +63,7 @@ export function createSimulationReport(outcome: SimulationOutcome, points?: numb
       projection: evaluation.result && {
         monthlyBalance: evaluation.result.monthlyBalance,
         paybackMonths: evaluation.result.paybackMonths,
+        monthly: monthlyProjection(evaluation.result, outcome),
       },
       alerts: evaluation.flags,
     })),
