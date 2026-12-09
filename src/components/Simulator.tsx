@@ -8,12 +8,16 @@ import { runSimulation, type SimulationOutcome } from "@/lib/simulation";
 import { defaultAssumptions } from "@/lib/defaults";
 import { toRawForm, type ValidForm } from "@/lib/validate";
 import { createSimulationStore, type SavedSimulation } from "@/lib/storage";
+import { createSimulationReport, simulationReportUrl } from "@/lib/report";
+import { scales } from "@/lib/results";
 
 export default function Simulator() {
   const [outcome, setOutcome] = useState<SimulationOutcome | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [opened, setOpened] = useState<SavedSimulation | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
+  const [selectedPoints, setSelectedPoints] = useState(scales[0]);
+  const [savedReportId, setSavedReportId] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const [saved, setSaved] = useState<SavedSimulation[]>([]);
 
@@ -29,21 +33,31 @@ export default function Simulator() {
 
   function handleSubmit(v: ValidForm) {
     setOutcome(runSimulation(v, opened?.assumptions));
-    setJustSaved(false);
+    setSavedReportId(null);
+    setSaveFailed(false);
   }
 
   function handleSave() {
     if (!store || !outcome) return;
-    store.save(outcome.input, outcome.assumptions);
-    setSaved(store.list());
-    setJustSaved(true);
+    try {
+      const report = createSimulationReport(outcome, selectedPoints);
+      const item = store.save(outcome.input, outcome.assumptions, report);
+      setSaved(store.list());
+      setSavedReportId(item.id);
+      setSaveFailed(false);
+    } catch {
+      setSavedReportId(null);
+      setSaveFailed(true);
+    }
   }
 
   function handleOpen(item: SavedSimulation) {
     setOpened(item);
     setFormKey((k) => k + 1);
     setOutcome(runSimulation(item.input, item.assumptions));
-    setJustSaved(false);
+    setSelectedPoints(item.report?.points ?? scales[0]);
+    setSavedReportId(item.id);
+    setSaveFailed(false);
   }
 
   return (
@@ -65,6 +79,11 @@ export default function Simulator() {
             comparison={outcome.comparison}
             input={outcome.input}
             assumptions={outcome.assumptions}
+            selectedPoints={selectedPoints}
+            onSelectPoints={(points) => {
+              setSelectedPoints(points);
+              setSavedReportId(null);
+            }}
           />
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <button
@@ -74,11 +93,13 @@ export default function Simulator() {
             >
               Salvar simulação
             </button>
-            {justSaved && (
-              <p role="status" className="text-sm text-emerald-300">
-                Simulação salva.
-              </p>
+            {savedReportId && (
+              <a href={simulationReportUrl(savedReportId)} target="_blank" rel="noopener" className="text-sm font-bold text-brand-purple underline">
+                Abrir ficha salva
+              </a>
             )}
+            <span role="status" className="sr-only">{savedReportId && "Ficha disponível no histórico."}</span>
+            {saveFailed && <p role="alert" className="text-sm text-red-300">O navegador não conseguiu salvar a simulação.</p>}
           </div>
         </>
       )}
