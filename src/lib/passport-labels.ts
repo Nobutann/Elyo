@@ -53,6 +53,8 @@ const knownFields: Record<string, string> = {
   openingHours: "Horário de funcionamento",
   dwellTime: "Permanência média",
   neighborhood: "Bairro",
+  city: "Cidade",
+  establishmentType: "Tipo de estabelecimento",
 };
 
 export function fieldLabels(key: string): string {
