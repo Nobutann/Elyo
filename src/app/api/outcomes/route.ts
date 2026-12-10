@@ -1,9 +1,13 @@
 import { parseOutcome } from "@/lib/outcome";
 import { createServerSupabase } from "@/lib/supabase";
+import { getTeamUser } from "@/lib/team-session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!(await getTeamUser())) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
   const { data, error } = await createServerSupabase()
     .from("outcomes")
     .select("id, operator, decision, reason, establishments(name)")
