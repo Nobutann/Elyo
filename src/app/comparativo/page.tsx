@@ -1,7 +1,10 @@
 import Image from "next/image";
 import Comparison from "@/components/Comparison";
 
-export default function ComparisonPage() {
+type PageProps = { searchParams: Promise<{ operador?: string | string[] }> };
+
+export default async function ComparisonPage({ searchParams }: PageProps) {
+  const { operador } = await searchParams;
   return (
     <>
       <header className="mx-auto flex max-w-5xl items-center px-6 py-6">
@@ -14,7 +17,7 @@ export default function ComparisonPage() {
           className="h-8 w-auto"
         />
       </header>
-      <Comparison />
+      <Comparison operatorId={typeof operador === "string" ? operador : undefined} />
     </>
   );
 }

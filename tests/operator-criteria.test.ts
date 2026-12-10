@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyOperatorCriteria,
   emptyOperatorCriteriaForm,
+  readOperatorCriteriaForm,
   validateOperatorCriteria,
   type OperatorCriteria,
 } from "@/lib/operator-criteria";
@@ -39,6 +40,8 @@ function criteria(overrides: Partial<OperatorCriteria> = {}): OperatorCriteria {
     requires24h: false,
     requiresSecurity: false,
     regions: [],
+    siteTypes: [],
+    minSpots: null,
     ...overrides,
   };
 }
@@ -84,13 +87,42 @@ describe("validateOperatorCriteria", () => {
     expect(zero.ok && zero.value.minPower).toBe(0);
   });
 
-  it("separa regiões por vírgula e ignora vazias", () => {
-    const result = validateOperatorCriteria({
-      ...emptyOperatorCriteriaForm,
-      name: "CPO",
-      regions: " Recife, Olinda,, ",
-    });
-    expect(result.ok && result.value.regions).toEqual(["Recife", "Olinda"]);
+  it("aceita só municípios da RMR e tipos de local conhecidos", () => {
+    const base = { ...emptyOperatorCriteriaForm, name: "CPO" };
+    const ok = validateOperatorCriteria({ ...base, regions: ["Recife", "Olinda"], siteTypes: ["hospitality"] });
+    expect(ok.ok && ok.value.regions).toEqual(["Recife", "Olinda"]);
+    expect(ok.ok && ok.value.siteTypes).toEqual(["hospitality"]);
+    expect(validateOperatorCriteria({ ...base, regions: ["Caruaru"] }).ok).toBe(false);
+    expect(validateOperatorCriteria({ ...base, siteTypes: ["castelo"] }).ok).toBe(false);
+  });
+
+  it("vagas mínimas: inteiro não negativo, vazio é null e zero é zero", () => {
+    const base = { ...emptyOperatorCriteriaForm, name: "CPO" };
+    for (const minSpots of ["abc", "-1", "1,5"]) {
+      expect(validateOperatorCriteria({ ...base, minSpots }).ok).toBe(false);
+    }
+    const empty = validateOperatorCriteria({ ...base, minSpots: "" });
+    const zero = validateOperatorCriteria({ ...base, minSpots: "0" });
+    expect(empty.ok && empty.value.minSpots).toBeNull();
+    expect(zero.ok && zero.value.minSpots).toBe(0);
+  });
+});
+
+describe("readOperatorCriteriaForm", () => {
+  it("aceita o formulário completo e descarta campos extras", () => {
+    const body = { ...emptyOperatorCriteriaForm, name: "CPO", regions: ["Recife"], extra: 1 };
+    expect(readOperatorCriteriaForm(body)).toEqual({ ...emptyOperatorCriteriaForm, name: "CPO", regions: ["Recife"] });
+  });
+
+  it.each([
+    null,
+    [],
+    { ...emptyOperatorCriteriaForm, regions: "Recife" },
+    { ...emptyOperatorCriteriaForm, siteTypes: [1] },
+    { ...emptyOperatorCriteriaForm, requires24h: "sim" },
+    { ...emptyOperatorCriteriaForm, name: undefined },
+  ])("recusa corpo inválido: %j", (body) => {
+    expect(readOperatorCriteriaForm(body)).toBeNull();
   });
 });
 
@@ -231,5 +263,50 @@ describe("applyOperatorCriteria", () => {
       criteria({ minPower: 22 }),
     );
     expect(recommendNextStep(evaluated).step).toBe("advance");
+  });
+
+  it("tipo de local preferido compara com o tipo do local", () => {
+    const hotel = localPassport({ territorial: { establishmentType: point("Hotel ou pousada") } });
+    const shop = localPassport({ territorial: { establishmentType: point("Loja ou supermercado") } });
+    const c = criteria({ siteTypes: ["hospitality", "parking"] });
+    expect(applyOperatorCriteria(hotel, c).operator_fit.fitSiteType).toMatchObject({ value: true, status: "declared" });
+    expect(applyOperatorCriteria(shop, c).operator_fit.fitSiteType.value).toBe(false);
+    expect(applyOperatorCriteria(localPassport(), c).operator_fit.fitSiteType).toEqual(unknown());
+  });
+
+  it("vagas mínimas compara com as vagas do local", () => {
+    const c = criteria({ minSpots: 4 });
+    const withSpots = (spots: number) =>
+      applyOperatorCriteria(localPassport({ technology_use: { spots: point(spots) } }), c).operator_fit.fitMinSpots.value;
+    expect(withSpots(4)).toBe(true);
+    expect(withSpots(3)).toBe(false);
+    expect(applyOperatorCriteria(localPassport(), c).operator_fit.fitMinSpots).toEqual(unknown());
+  });
+
+  it("carregador comparado com a permanência é sempre estimado", () => {
+    const longStay = localPassport({
+      technology_use: { compatibleCharging: point("AC (permanência longa)", "estimated") },
+    });
+    const shortStay = localPassport({
+      technology_use: { compatibleCharging: point("DC (permanência curta)", "estimated") },
+    });
+    const fit = (passport: Passport, chargerType: OperatorCriteria["chargerType"]) =>
+      applyOperatorCriteria(passport, criteria({ chargerType })).operator_fit.fitChargerDwell;
+
+    expect(fit(longStay, "ac")).toMatchObject({ value: true, status: "estimated" });
+    expect(fit(longStay, "dc")).toMatchObject({ value: false, status: "estimated" });
+    expect(fit(shortStay, "dc").value).toBe(true);
+    expect(fit(shortStay, "both").value).toBe(true);
+    expect(fit(localPassport(), "ac")).toEqual(unknown());
+  });
+
+  it("carregador incompatível com a permanência leva a vistoriar, não a descartar", () => {
+    const passport = readyPassport();
+    passport.technology_use.compatibleCharging = point("AC (permanência longa)", "estimated");
+    const evaluated = applyOperatorCriteria(passport, criteria({ chargerType: "dc" }));
+    expect(recommendNextStep(evaluated)).toEqual({
+      step: "inspect",
+      reasons: ["operator_criterion_estimated"],
+    });
   });
 });
