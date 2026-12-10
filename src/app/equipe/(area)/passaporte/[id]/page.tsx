@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
+import OutcomeForm from "@/components/OutcomeForm";
 import PassportCostForm from "@/components/PassportCostForm";
 import PassportUpdateForm from "@/components/PassportUpdateForm";
 import PassportView from "@/components/PassportView";
 import type { DataPoint, DataStatus } from "@/lib/passport";
+import { outcomeStatusLabels, type OutcomeStatus } from "@/lib/outcome";
 import { totalCosts, type CostStage } from "@/lib/passport-costs";
 import {
   costStageLabels,
@@ -37,6 +39,17 @@ type CostRow = {
   created_at: string;
 };
 
+type OutcomeRow = {
+  id: string;
+  status: OutcomeStatus;
+  reason: string | null;
+  recorded_by_email: string;
+  created_at: string;
+  operators: { name: string } | null;
+};
+
+type AdvanceRow = { operator_id: string; operators: { name: string } | null };
+
 const cellClass = "border-t border-mist/15 p-3 align-top";
 
 function formatDateTime(iso: string): string {
@@ -63,7 +76,7 @@ export default async function TeamPassportPage({ params }: PageProps) {
   if (!record) notFound();
 
   const supabase = createServerSupabase();
-  const [history, costs, contact, files] = await Promise.all([
+  const [history, costs, contact, files, outcomes, advances] = await Promise.all([
     supabase
       .from("passport_history")
       .select("id, field, previous_value, previous_status, new_value, new_status, changed_by_email, changed_at")
@@ -80,7 +93,28 @@ export default async function TeamPassportPage({ params }: PageProps) {
       .eq("establishment_id", id)
       .maybeSingle(),
     supabase.storage.from(FILES_BUCKET).list(id, { limit: 100 }),
+    supabase
+      .from("outcomes")
+      .select("id, status, reason, recorded_by_email, created_at, operators(name)")
+      .eq("establishment_id", id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("decisions")
+      .select("operator_id, operators(name)")
+      .eq("establishment_id", id)
+      .eq("decision", "advance"),
   ]);
+  if (outcomes.error) throw outcomes.error;
+  if (advances.error) throw advances.error;
+  const outcomeRows = (outcomes.data ?? []) as unknown as OutcomeRow[];
+  const advancedOperators = [
+    ...new Map(
+      ((advances.data ?? []) as unknown as AdvanceRow[]).map((row) => [
+        row.operator_id,
+        { id: row.operator_id, name: row.operators?.name ?? "Operador" },
+      ]),
+    ).values(),
+  ];
   if (contact.error) throw contact.error;
   if (files.error) throw files.error;
   const fileLinks = await Promise.all(
@@ -156,6 +190,46 @@ export default async function TeamPassportPage({ params }: PageProps) {
             </ul>
           )}
           <p className="mt-2 text-xs text-mist/60">Os links valem por 10 minutos.</p>
+        </section>
+
+        <section aria-labelledby="outcome-title" className="mx-auto max-w-5xl px-6 pb-16">
+          <h2 id="outcome-title" className="text-lg font-bold text-brand-orange">
+            Desfecho
+          </h2>
+          {advancedOperators.length === 0 ? (
+            <p className="mt-3 text-sm text-mist/70">
+              Nenhum operador avançou neste local ainda.
+            </p>
+          ) : (
+            <OutcomeForm establishmentId={id} operators={advancedOperators} />
+          )}
+          {outcomeRows.length > 0 && (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full min-w-[40rem] text-left text-sm">
+                <caption className="sr-only">Desfechos registrados</caption>
+                <thead className="text-mist/70">
+                  <tr>
+                    <th scope="col" className="p-3">Data</th>
+                    <th scope="col" className="p-3">Operador</th>
+                    <th scope="col" className="p-3">Desfecho</th>
+                    <th scope="col" className="p-3">Motivo</th>
+                    <th scope="col" className="p-3">Registrado por</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outcomeRows.map((row) => (
+                    <tr key={row.id}>
+                      <td className={cellClass}>{formatDateTime(row.created_at)}</td>
+                      <td className={cellClass}>{row.operators?.name ?? "Operador"}</td>
+                      <th scope="row" className={`${cellClass} font-medium`}>{outcomeStatusLabels[row.status]}</th>
+                      <td className={cellClass}>{row.reason ?? "Sem motivo"}</td>
+                      <td className={cellClass}>{row.recorded_by_email}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="history-title" className="mx-auto max-w-5xl px-6 pb-16">
