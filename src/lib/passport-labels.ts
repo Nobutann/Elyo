@@ -1,4 +1,9 @@
-import type { DataStatus, NextStep, Passport } from "@/lib/passport";
+import type {
+  DataStatus,
+  NextStep,
+  NextStepReason,
+  Passport,
+} from "@/lib/passport";
 
 export const dimensionLabels: Record<keyof Passport, string> = {
   territorial: "Atratividade territorial",
@@ -41,6 +46,24 @@ export const nextStepLabels: Record<
   },
 };
 
+export const reasonLabels: Record<NextStepReason, string> = {
+  owner_not_interested: "o dono não tem interesse",
+  no_available_power: "não há potência disponível",
+  operator_criterion_not_met: "um critério do operador não é atendido",
+  outside_service_region: "fora da região atendida nesta etapa",
+  invoice_missing: "falta o arquivo da fatura",
+  tariff_group_unknown: "falta o grupo tarifário",
+  owner_interest_unknown: "falta confirmar o interesse do dono",
+  consent_unknown: "falta o consentimento LGPD",
+  consent_denied: "o consentimento LGPD foi negado",
+  power_unknown: "a potência disponível é desconhecida",
+  power_estimated: "a potência disponível é só estimada",
+  security_unknown: "a segurança do local é desconhecida",
+  operator_criterion_estimated:
+    "um critério do operador não é atendido, mas o dado do local é estimado",
+  critical_data_known: "os dados críticos estão conhecidos",
+};
+
 const knownFields: Record<string, string> = {
   invoice: "Fatura de energia",
   tariffGroup: "Grupo tarifário",
@@ -55,11 +78,29 @@ const knownFields: Record<string, string> = {
   neighborhood: "Bairro",
   city: "Cidade",
   establishmentType: "Tipo de estabelecimento",
+  address: "Endereço",
+  nearbyChargers: "Eletropostos próximos",
+  insideServiceRegion: "Dentro da Região Metropolitana do Recife",
+  utility: "Distribuidora",
+  contractedDemand: "Demanda contratada (kW)",
+  networkCapacity: "Capacidade real da rede",
+  compatibleCharging: "Recarga compatível",
+  spotCover: "Cobertura das vagas",
+  lighting: "Iluminação nas vagas",
+  theftHistory: "Furto ou vandalismo nos últimos 12 meses",
+  accessControl: "Acesso controlado",
+  photos: "Fotos do local",
+  decisionMaker: "Decisor identificado",
+  ownerAuthorization: "Autorização do proprietário",
+  revenueModel: "Formato de receita aceito",
   fitPower: "Potência mínima atendida",
   fitRegion: "Região atendida",
   fitHours: "Funcionamento 24h atendido",
   fitSecurity: "Vigilância exigida atendida",
   chargerType: "Tipo de carregador buscado",
+  fitSiteType: "Tipo de local preferido atendido",
+  fitMinSpots: "Vagas mínimas atendidas",
+  fitChargerDwell: "Carregador compatível com a permanência",
 };
 
 export function fieldLabels(key: string): string {
