@@ -135,7 +135,7 @@ export default function Comparison() {
                 <th scope="row" className="p-3 text-brand-orange">Próximo passo</th>
                 {selected.map((item) => (
                   <td key={item.id} className="p-3 font-bold text-brand-orange">
-                    {nextStepLabels[recommendNextStep(item.passport)].title}
+                    {nextStepLabels[recommendNextStep(item.passport).step].title}
                   </td>
                 ))}
               </tr>
