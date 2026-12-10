@@ -44,6 +44,12 @@ export function recommendNextStep(passport: Passport): NextStep {
     return "discard";
   }
 
+  if (
+    Object.values(passport.operator_fit).some((point) => point.value === false)
+  ) {
+    return "discard";
+  }
+
   const lgpdConsent = commercial.lgpdConsent;
   if (
     isUnknown(energy.invoice) ||

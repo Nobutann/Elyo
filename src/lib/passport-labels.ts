@@ -55,6 +55,11 @@ const knownFields: Record<string, string> = {
   neighborhood: "Bairro",
   city: "Cidade",
   establishmentType: "Tipo de estabelecimento",
+  fitPower: "Potência mínima atendida",
+  fitRegion: "Região atendida",
+  fitHours: "Funcionamento 24h atendido",
+  fitSecurity: "Vigilância exigida atendida",
+  chargerType: "Tipo de carregador buscado",
 };
 
 export function fieldLabels(key: string): string {

@@ -135,4 +135,22 @@ describe("recommendNextStep", () => {
   p.commercial_readiness.lgpdConsent = documented(false);
   expect(recommendNextStep(p)).toBe("request_data");
   });
+
+  it("descarta quando um critério do operador não é atendido", () => {
+  const p = basePassport();
+  p.operator_fit.fitPower = documented(false);
+  expect(recommendNextStep(p)).toBe("discard");
+  });
+
+  it("critério do operador desconhecido não descarta", () => {
+  const p = basePassport();
+  p.operator_fit.fitPower = unknown();
+  expect(recommendNextStep(p)).toBe("advance");
+  });
+
+  it("critério do operador atendido não altera o próximo passo", () => {
+  const p = basePassport();
+  p.operator_fit.fitPower = documented(true);
+  expect(recommendNextStep(p)).toBe("advance");
+  });
 });
