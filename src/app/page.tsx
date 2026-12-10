@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
 
 const primaryLinkClass =
   "inline-flex items-center rounded-lg bg-brand-orange px-4 py-2 font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple";
@@ -33,16 +33,7 @@ const steps = [
 export default function Home() {
   return (
     <>
-      <header className="mx-auto flex max-w-5xl items-center px-6 py-6">
-        <Image
-          src="/brand/elyo-logo-horizontal.png"
-          alt="Elyo"
-          width={1100}
-          height={203}
-          priority
-          className="h-8 w-auto"
-        />
-      </header>
+      <SiteHeader />
       <main className="mx-auto max-w-5xl px-6 pb-16">
         <h1 className="text-3xl font-bold md:text-4xl">
           Saiba quais locais valem a visita antes de mandar alguém a campo

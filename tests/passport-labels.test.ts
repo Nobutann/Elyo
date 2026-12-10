@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { passportFields } from "@/lib/passport";
 import {
   dimensionLabels,
   fieldLabels,
@@ -72,28 +73,17 @@ describe("passport-labels", () => {
     );
   });
 
-  it("tem rótulo para os campos novos do Passaporte", () => {
-    for (const field of [
-      "address",
-      "nearbyChargers",
-      "insideServiceRegion",
-      "utility",
-      "contractedDemand",
-      "networkCapacity",
-      "compatibleCharging",
-      "spotCover",
-      "lighting",
-      "theftHistory",
-      "accessControl",
-      "photos",
-      "decisionMaker",
-      "ownerAuthorization",
-      "revenueModel",
-      "fitSiteType",
-      "fitMinSpots",
-      "fitChargerDwell",
-    ]) {
-      expect(fieldLabels(field)).not.toBe(field);
+  it("tem rótulo para todo campo do Passaporte", () => {
+    const missing = Object.values(passportFields)
+      .flat()
+      .filter((field) => fieldLabels(field) === field);
+    expect(missing).toEqual([]);
+  });
+
+  it("não usa termos a evitar nos rótulos do próximo passo", () => {
+    const text = JSON.stringify([nextStepLabels, reasonLabels]).toLowerCase();
+    for (const term of ["viável", "inviab", "aprovado", "score", "nota", "payback"]) {
+      expect(text).not.toContain(term);
     }
   });
 

@@ -1,38 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Elyo
 
-## Getting Started
+**Passaporte de Oportunidade: pré-qualificação de locais para recarga de veículos elétricos na Região Metropolitana do Recife.**
 
-First, run the development server:
+A Elyo ajuda operadores de recarga (CPO/CaaS) a saber quais locais valem a visita antes de mandar alguém a campo. Cada estabelecimento parceiro faz um diagnóstico gratuito, a Elyo monta o Passaporte de Oportunidade do local e o operador recebe um comparativo anônimo de 3 a 5 locais compatíveis com os seus critérios.
+
+## O que a Elyo faz
+
+- Organiza, por local, dados em 6 dimensões: atratividade territorial, condição técnico-energética, tecnologia e uso, risco operacional, prontidão comercial e aderência ao operador.
+- Mostra o status de cada dado (documentado, declarado, estimado ou desconhecido), a fonte e as lacunas, sem resumir o local em um único número.
+- Termina cada Passaporte em um próximo passo com motivo: avançar, pedir dado, vistoriar ou descartar.
+- Entrega ao operador uma prévia anônima e grátis; o Passaporte completo e o contato do decisor só são liberados quando o operador decide avançar (oportunidade aceita).
+- Registra a decisão do operador, o desfecho da negociação e o tempo e custo de cada Passaporte.
+
+## O que a Elyo não faz
+
+- Não opera nem monitora eletropostos.
+- Não vende hardware nem faz projeto elétrico.
+- Não promete retorno financeiro ao estabelecimento: investimento, instalação e operação ficam com o operador.
+- Não substitui vistoria, laudo, ART nem aprovação da distribuidora. O Passaporte é uma triagem preliminar.
+
+## Telas do MVP
+
+| Tela | Para quem | O que faz |
+|---|---|---|
+| `/` | Todos | Fluxo em 5 passos e acesso para operadores e estabelecimentos |
+| `/criterios` | Operador | Ficha de critérios grátis, salva e levada ao comparativo |
+| `/comparativo` | Operador | Prévia anônima de 3 a 5 locais sugeridos e decisão por local |
+| `/cadastro` | Estabelecimento | Diagnóstico gratuito com fatura, fotos e consentimento LGPD, seguido de devolutiva própria |
+| `/passaporte/exemplo` | Todos | Passaporte ilustrativo com dados fictícios |
+| `/passaporte/[id]?token=...` | Operador que avançou | Passaporte completo e contato do decisor |
+| `/equipe` | Equipe Elyo | Login, lista de locais, Passaporte completo, atualização com histórico, custos e desfechos |
+
+## Variáveis de ambiente
+
+Crie `.env.local` na raiz (o arquivo não vai para o git) com:
+
+| Variável | Descrição |
+|---|---|
+| `SUPABASE_URL` | URL do projeto Supabase |
+| `SUPABASE_SECRET_KEY` | Chave secreta do Supabase. Usada só no servidor; nunca exponha ao navegador |
+
+Na Vercel, cadastre as mesmas variáveis no projeto.
+
+## Banco de dados
+
+O app usa as tabelas `establishments`, `contacts`, `operators`, `decisions`, `outcomes`, `passport_history` e `passport_costs`, todas com RLS ligado e acesso apenas pela chave secreta no servidor, e o bucket privado `establishment-files` no Supabase Storage. As migrações SQL são mantidas fora do repositório e aplicadas no SQL Editor do Supabase.
+
+## Como rodar com Docker
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up --build -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+O app fica em <http://localhost:3000>. Os comandos de desenvolvimento rodam dentro do container:
 
-A consulta da tarifa comercial B3 da Neoenergia Pernambuco usa o comando `pdftotext` (pacote `poppler-utils` no Debian/Ubuntu). As imagens Docker de desenvolvimento e produção já incluem o pacote. No resultado da consulta, a tarifa-base publicada e os adicionais informados no simulador compõem o custo variável por kWh.
+```bash
+docker compose exec app npx tsc --noEmit
+docker compose exec app npm test
+docker compose exec app npm run lint
+docker compose exec app npm run build
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Se aparecer `vitest: not found`, recrie o container: `docker compose down -v && docker compose up --build -d`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Como criar um usuário da equipe
 
-## Learn More
+Os usuários da equipe são criados à mão no painel do Supabase:
 
-To learn more about Next.js, take a look at the following resources:
+1. Em **Authentication > Users**, clique em **Add user**, informe e-mail e senha e marque **Auto Confirm User**.
+2. Em **Authentication > Sign In / Providers**, desligue **Allow new users to sign up**: todo usuário do Supabase Auth deste projeto é tratado como equipe.
+3. Entre em `/equipe/login` com o e-mail e a senha criados. A sessão dura o tempo do token do Supabase (1 hora por padrão).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Dependência: `pdftotext`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+A leitura da tarifa de referência da Neoenergia Pernambuco (`/api/energy-tariff`) usa o comando `pdftotext`, do pacote `poppler-utils`. As imagens Docker de desenvolvimento e produção já instalam o pacote; para rodar fora do Docker, instale-o (`apt install poppler-utils` no Debian/Ubuntu).

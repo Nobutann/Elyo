@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import BrandHeader from "@/components/BrandHeader";
+import SiteHeader from "@/components/SiteHeader";
 import { logout } from "@/app/equipe/actions";
 import { getTeamUser } from "@/lib/team-session";
 
@@ -10,7 +10,7 @@ export default async function TeamLayout({ children }: { children: React.ReactNo
 
   return (
     <>
-      <BrandHeader>
+      <SiteHeader>
         <nav aria-label="Equipe" className="flex flex-wrap items-center gap-4 text-sm">
           <Link href="/equipe" className="font-bold text-brand-orange hover:underline">
             Locais
@@ -22,7 +22,7 @@ export default async function TeamLayout({ children }: { children: React.ReactNo
             </button>
           </form>
         </nav>
-      </BrandHeader>
+      </SiteHeader>
       {children}
     </>
   );
