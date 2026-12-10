@@ -4,6 +4,7 @@ import type {
   NextStepReason,
   Passport,
 } from "@/lib/passport";
+import type { GapResolver } from "@/lib/passport-summary";
 
 export const dimensionLabels: Record<keyof Passport, string> = {
   territorial: "Atratividade territorial",
@@ -63,6 +64,35 @@ export const reasonLabels: Record<NextStepReason, string> = {
     "um critério do operador não é atendido, mas o dado do local é estimado",
   critical_data_known: "os dados críticos estão conhecidos",
 };
+
+export const resolverLabels: Record<GapResolver, string> = {
+  establishment: "Estabelecimento",
+  elyo: "Elyo",
+  inspection: "Vistoria",
+};
+
+const statusCountWords: Record<DataStatus, [string, string]> = {
+  documented: ["documentado", "documentados"],
+  declared: ["declarado", "declarados"],
+  estimated: ["estimado", "estimados"],
+  unknown: ["desconhecido", "desconhecidos"],
+};
+
+export function formatStatusCounts(counts: Record<DataStatus, number>): string {
+  const parts = (Object.keys(statusCountWords) as DataStatus[])
+    .filter((status) => counts[status] > 0)
+    .map((status) => {
+      const [singular, plural] = statusCountWords[status];
+      return `${counts[status]} ${counts[status] === 1 ? singular : plural}`;
+    });
+  return parts.length > 0 ? parts.join(" · ") : "Nenhum dado registrado";
+}
+
+export function formatReasons(reasons: NextStepReason[]): string {
+  const labels = reasons.map((reason) => reasonLabels[reason]);
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} e ${labels[labels.length - 1]}`;
+}
 
 const knownFields: Record<string, string> = {
   invoice: "Fatura de energia",
