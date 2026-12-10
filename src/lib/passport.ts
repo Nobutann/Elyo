@@ -2,10 +2,15 @@ export type DataStatus = "documented" | "declared" | "estimated" | "unknown";
 
 export type NextStep = "advance" | "request_data" | "inspect" | "discard";
 
+export const documentTypes = ["invoice", "photo", "term", "map", "inspection"] as const;
+
+export type DocumentType = (typeof documentTypes)[number];
+
 export type DataPoint = {
   value: string | number | boolean | null;
   status: DataStatus;
   source: string | null;
+  documentType?: DocumentType;
 };
 
 export type Dimension = Record<string, DataPoint>;

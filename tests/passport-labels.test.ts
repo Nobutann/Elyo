@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dimensionLabels,
   fieldLabels,
+  formatPointValue,
   nextStepLabels,
   reasonLabels,
   statusLabels,
@@ -94,5 +95,13 @@ describe("passport-labels", () => {
     ]) {
       expect(fieldLabels(field)).not.toBe(field);
     }
+  });
+
+  it("formata valores sem confundir zero com ausência", () => {
+    expect(formatPointValue(null)).toBe("Sem informação");
+    expect(formatPointValue(0)).toBe("0");
+    expect(formatPointValue(true)).toBe("Sim");
+    expect(formatPointValue(false)).toBe("Não");
+    expect(formatPointValue("B3")).toBe("B3");
   });
 });
