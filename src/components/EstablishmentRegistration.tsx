@@ -49,10 +49,10 @@ export default function EstablishmentRegistration() {
     return (
       <>
         <PassportView
-          title={`Passaporte: ${submission.name}`}
+          name={submission.name}
           passport={submission.passport}
         />
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-6 pb-16">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-6 pb-16 print:hidden">
           <p role="status">{saveMessages[saveState]}</p>
           {saveState === "failed" && (
             <button type="button" onClick={() => void save(form)} className={buttonClass}>

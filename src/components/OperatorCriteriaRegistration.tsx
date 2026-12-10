@@ -4,7 +4,7 @@ import { useState } from "react";
 import OperatorCriteriaForm from "@/components/OperatorCriteriaForm";
 import PassportView from "@/components/PassportView";
 import { applyOperatorCriteria, type OperatorCriteria } from "@/lib/operator-criteria";
-import { samplePassport } from "@/lib/passport-sample";
+import { sampleEstablishment } from "@/lib/passport-sample";
 
 export default function OperatorCriteriaRegistration() {
   const [criteria, setCriteria] = useState<OperatorCriteria | null>(null);
@@ -13,10 +13,12 @@ export default function OperatorCriteriaRegistration() {
     return (
       <>
         <PassportView
-          title={`Passaporte de exemplo para ${criteria.name}`}
-          passport={applyOperatorCriteria(samplePassport, criteria)}
+          {...sampleEstablishment}
+          passport={applyOperatorCriteria(sampleEstablishment.passport, criteria)}
+          sample
         />
-        <div className="mx-auto max-w-5xl px-6 pb-16">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-6 pb-16 print:hidden">
+          <p>Critérios de: {criteria.name}</p>
           <button
             type="button"
             onClick={() => setCriteria(null)}
