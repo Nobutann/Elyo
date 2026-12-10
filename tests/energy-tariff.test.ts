@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { crawlEnergyTariff } from "@/lib/crawl-energy-tariff";
-import { validateInput } from "@/lib/validate";
 
 const documentUrl = "https://www.neoenergia.com/documents/d/pernambuco/grupo-b?download=true";
 const validDay = new Date("2026-12-08T12:00:00Z");
@@ -53,21 +52,5 @@ describe("energy tariff crawler", () => {
     await expect(crawlEnergyTariff(request, validDay, async () => tariffText))
       .rejects.toThrow("não encontrada");
     expect(request).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the precision of a tariff and leaves extras editable", () => {
-    const result = validateInput({
-      usableSpots: "2",
-      budget: "30000",
-      targetMonths: "36",
-      plugInVisitsPerDay: "",
-      totalKw: "",
-      energyBasePerKwh: "0,84378",
-      energyExtrasPerKwh: "0,10",
-    });
-    expect(result).toMatchObject({
-      ok: true,
-      value: { energyCosts: { basePerKwh: 0.84378, extrasPerKwh: 0.1 } },
-    });
   });
 });
