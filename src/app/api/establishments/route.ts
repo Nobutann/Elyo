@@ -1,10 +1,10 @@
-import { randomBytes } from "node:crypto";
 import { getChargingReferences } from "@/lib/charging-references-cache";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { validateEstablishment } from "@/lib/establishment";
 import { readEstablishmentForm } from "@/lib/establishment-body";
 import { nearbyChargersPoint } from "@/lib/nearby-chargers";
 import { previewLetter, toPreview } from "@/lib/preview";
+import { createSecret } from "@/lib/secret";
 import { createServerSupabase } from "@/lib/supabase";
 
 export async function POST(request: Request) {
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       nearbyChargers: nearbyChargersPoint(form.city, references, new Date()),
     },
   };
-  const uploadToken = randomBytes(32).toString("base64url");
+  const uploadToken = createSecret();
   const supabase = createServerSupabase();
 
   const { data, error } = await supabase
