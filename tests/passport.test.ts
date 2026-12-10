@@ -129,4 +129,10 @@ describe("recommendNextStep", () => {
     p.territorial.floorType = unknown();
     expect(recommendNextStep(p)).toBe("advance");
   });
+
+  it("pede dado quando o consentimento LGPD foi negado", () => {
+  const p = basePassport();
+  p.commercial_readiness.lgpdConsent = documented(false);
+  expect(recommendNextStep(p)).toBe("request_data");
+  });
 });
