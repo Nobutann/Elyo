@@ -46,7 +46,7 @@ export const nextStepLabels: Record<
   },
   discard: {
     title: "Descartar",
-    description: "Há um bloqueio que inviabiliza este local.",
+    description: "Há um bloqueio que impede seguir com este local.",
   },
 };
 
