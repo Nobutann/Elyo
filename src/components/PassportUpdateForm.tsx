@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Passport } from "@/lib/passport";
-import { fieldLabels, statusLabels } from "@/lib/passport-labels";
+import { documentTypeLabels, fieldLabels, statusLabels } from "@/lib/passport-labels";
 import {
   applyPassportUpdate,
   booleanFields,
@@ -11,7 +11,7 @@ import {
   numberFields,
 } from "@/lib/passport-update";
 
-const emptyForm = { field: "", status: "", value: "", source: "" };
+const emptyForm = { field: "", status: "", value: "", source: "", documentType: "" };
 
 const controlClass =
   "rounded-lg border border-mist/25 bg-ink px-3 py-2 text-mist outline-none focus:ring-2 focus:ring-brand-orange";
@@ -41,7 +41,9 @@ export default function PassportUpdateForm({
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!applyPassportUpdate(passport, form)) {
-      setMessage("Preencha o dado, o status, um valor válido e a fonte.");
+      setMessage(
+        "Preencha o dado, o status, um valor válido e a fonte. Para documentado, escolha o tipo de documento.",
+      );
       return;
     }
     setSaving(true);
@@ -78,7 +80,7 @@ export default function PassportUpdateForm({
             className={controlClass}
           >
             <option value="">Selecione o dado</option>
-            {editableFields(passport).map(({ field }) => (
+            {editableFields().map(({ field }) => (
               <option key={field} value={field}>{fieldLabels(field)}</option>
             ))}
           </select>
@@ -124,6 +126,22 @@ export default function PassportUpdateForm({
                 />
               )}
             </div>
+            {form.status === "documented" && (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="update-document-type">Tipo de documento</label>
+                <select
+                  id="update-document-type"
+                  value={form.documentType}
+                  onChange={(e) => change("documentType", e.target.value)}
+                  className={controlClass}
+                >
+                  <option value="">Selecione o documento</option>
+                  {Object.entries(documentTypeLabels).map(([key, text]) => (
+                    <option key={key} value={key}>{text}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="update-source">Fonte</label>
               <input

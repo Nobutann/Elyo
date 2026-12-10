@@ -7,7 +7,9 @@ import {
 } from "@/lib/passport";
 import {
   dimensionLabels,
+  documentTypeLabels,
   fieldLabels,
+  formatPointValue,
   formatReasons,
   formatStatusCounts,
   nextStepLabels,
@@ -15,12 +17,6 @@ import {
   statusLabels,
 } from "@/lib/passport-labels";
 import { countStatuses, listGaps } from "@/lib/passport-summary";
-
-function formatValue(point: DataPoint): string {
-  if (point.value === null) return "Sem informação";
-  if (typeof point.value === "boolean") return point.value ? "Sim" : "Não";
-  return String(point.value);
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", {
@@ -162,10 +158,12 @@ export default function PassportView({
                       {fieldLabels(field)}
                     </dt>
                     <dd className="mt-0.5">
-                      <span className="mr-2 font-bold">{formatValue(point)}</span>
+                      <span className="mr-2 font-bold">{formatPointValue(point.value)}</span>
                       <StatusBadge point={point} />
                       <span className="mt-1 block text-xs text-mist/60">
                         {point.source ? `Fonte: ${point.source}` : "Lacuna: sem fonte"}
+                        {point.documentType &&
+                          ` · Documento: ${documentTypeLabels[point.documentType]}`}
                       </span>
                     </dd>
                   </div>

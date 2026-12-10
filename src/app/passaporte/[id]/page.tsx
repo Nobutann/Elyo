@@ -5,24 +5,13 @@ import PassportView from "@/components/PassportView";
 import { canOpenFullPassport } from "@/lib/passport-access";
 import { findAccessGrant } from "@/lib/passport-access-store";
 import { sampleEstablishment } from "@/lib/passport-sample";
-import { createServerSupabase } from "@/lib/supabase";
+import { loadPassportRecord } from "@/lib/passport-record";
 import { getTeamUser } from "@/lib/team-session";
 
 type PageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ token?: string | string[] }>;
 };
-
-async function findPassport(id: string) {
-  const { data, error } = await createServerSupabase()
-    .from("establishments")
-    .select("name, passport, created_at")
-    .eq("id", id)
-    .maybeSingle();
-  // 22P02: o id da URL não é um uuid
-  if (error && error.code !== "22P02") throw error;
-  return data;
-}
 
 export default async function PassportPage({ params, searchParams }: PageProps) {
   const { id } = await params;
@@ -58,16 +47,17 @@ export default async function PassportPage({ params, searchParams }: PageProps) 
     );
   }
 
-  const establishment = await findPassport(id);
-  if (!establishment) notFound();
+  const record = await loadPassportRecord(id);
+  if (!record) notFound();
 
   return (
     <>
       <BrandHeader />
       <PassportView
-        name={establishment.name}
-        passport={establishment.passport}
-        updatedAt={establishment.created_at}
+        name={record.name}
+        passport={record.passport}
+        updatedAt={record.lastChange?.changedAt ?? record.createdAt}
+        verifiedBy={record.lastChange ? "Equipe Elyo" : null}
       />
     </>
   );

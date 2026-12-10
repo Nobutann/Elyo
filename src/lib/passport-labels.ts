@@ -1,5 +1,8 @@
+import type { CostStage } from "@/lib/passport-costs";
 import type {
+  DataPoint,
   DataStatus,
+  DocumentType,
   NextStep,
   NextStepReason,
   Passport,
@@ -92,6 +95,29 @@ export function formatReasons(reasons: NextStepReason[]): string {
   const labels = reasons.map((reason) => reasonLabels[reason]);
   if (labels.length <= 1) return labels.join("");
   return `${labels.slice(0, -1).join(", ")} e ${labels[labels.length - 1]}`;
+}
+
+export const documentTypeLabels: Record<DocumentType, string> = {
+  invoice: "Fatura",
+  photo: "Foto",
+  term: "Termo",
+  map: "Mapa",
+  inspection: "Vistoria",
+};
+
+export const costStageLabels: Record<CostStage, string> = {
+  prospecting: "Prospecção",
+  collection: "Coleta",
+  analysis: "Análise",
+  engineer_review: "Revisão do engenheiro",
+  travel: "Deslocamento",
+  paid_data: "Dados pagos",
+};
+
+export function formatPointValue(value: DataPoint["value"]): string {
+  if (value === null) return "Sem informação";
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
+  return String(value);
 }
 
 const knownFields: Record<string, string> = {
