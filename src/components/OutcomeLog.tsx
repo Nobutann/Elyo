@@ -29,6 +29,8 @@ export default function OutcomeLog({
   const load = useCallback(async () => {
     try {
       const response = await fetch("/api/outcomes");
+      // A lista de desfechos identifica os locais e é só da equipe
+      if (response.status === 401) return;
       if (!response.ok) throw new Error();
       setOutcomes((await response.json()).outcomes);
     } catch {

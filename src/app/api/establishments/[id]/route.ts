@@ -1,10 +1,14 @@
 import { applyPassportUpdate } from "@/lib/passport-update";
 import { createServerSupabase } from "@/lib/supabase";
+import { getTeamUser } from "@/lib/team-session";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!(await getTeamUser())) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
   const { id } = await params;
   const supabase = createServerSupabase();
 

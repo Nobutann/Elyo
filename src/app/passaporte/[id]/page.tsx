@@ -1,16 +1,19 @@
-import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import BrandHeader from "@/components/BrandHeader";
 import PassportView from "@/components/PassportView";
+import { canOpenFullPassport } from "@/lib/passport-access";
+import { findAccessGrant } from "@/lib/passport-access-store";
 import { sampleEstablishment } from "@/lib/passport-sample";
 import { createServerSupabase } from "@/lib/supabase";
-import PassportUpdateForm from "@/components/PassportUpdateForm";
+import { getTeamUser } from "@/lib/team-session";
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ token?: string | string[] }>;
+};
 
 async function findPassport(id: string) {
-  if (id === "exemplo") {
-    return sampleEstablishment;
-  }
   const { data, error } = await createServerSupabase()
     .from("establishments")
     .select("name, passport, created_at")
@@ -18,43 +21,54 @@ async function findPassport(id: string) {
     .maybeSingle();
   // 22P02: o id da URL não é um uuid
   if (error && error.code !== "22P02") throw error;
-  return data && {
-    name: data.name,
-    passport: data.passport,
-    updatedAt: data.created_at,
-    verifiedBy: null,
-  };
+  return data;
 }
 
-export default async function PassportPage({ params }: PageProps) {
+export default async function PassportPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+
+  if (id === "exemplo") {
+    return (
+      <>
+        <BrandHeader />
+        <PassportView {...sampleEstablishment} sample />
+      </>
+    );
+  }
+
+  const { token } = await searchParams;
+  const grant = typeof token === "string" && token ? await findAccessGrant(token) : null;
+  const isTeam = (await getTeamUser()) !== null;
+
+  if (!canOpenFullPassport({ isTeam, establishmentId: id, grant })) {
+    return (
+      <>
+        <BrandHeader />
+        <main className="mx-auto max-w-5xl px-6 pb-16">
+          <h1 className="text-3xl font-bold md:text-4xl">Passaporte de acesso restrito</h1>
+          <p className="mt-4 max-w-3xl text-mist/80">
+            O Passaporte completo só abre para a equipe Elyo ou pelo link
+            liberado ao operador que decidiu avançar neste local.
+          </p>
+          <Link href="/passaporte/exemplo" className="mt-6 inline-flex font-medium text-brand-purple hover:underline">
+            Ver um Passaporte de exemplo <span aria-hidden="true">&nbsp;→</span>
+          </Link>
+        </main>
+      </>
+    );
+  }
+
   const establishment = await findPassport(id);
   if (!establishment) notFound();
 
   return (
     <>
-      <header className="mx-auto flex max-w-5xl items-center px-6 py-6 print:hidden">
-        <Image
-          src="/brand/elyo-logo-horizontal.png"
-          alt="Elyo"
-          width={1100}
-          height={203}
-          priority
-          className="h-8 w-auto"
-        />
-      </header>
+      <BrandHeader />
       <PassportView
         name={establishment.name}
         passport={establishment.passport}
-        updatedAt={establishment.updatedAt}
-        verifiedBy={establishment.verifiedBy}
-        sample={id === "exemplo"}
+        updatedAt={establishment.created_at}
       />
-      {id !== "exemplo" && (
-        <div className="print:hidden">
-          <PassportUpdateForm id={id} passport={establishment.passport} />
-        </div>
-      )}
     </>
   );
 }
