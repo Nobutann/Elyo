@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import OutcomeLog from "@/components/OutcomeLog";
 import {
   buildComparisonRows,
   MAX_COMPARED,
@@ -480,8 +479,6 @@ export default function Comparison({ operatorId }: { operatorId?: string }) {
               </section>
             </>
           )}
-
-          <OutcomeLog establishments={sites.map((site) => ({ id: site.id, name: site.label }))} />
         </>
       )}
     </main>

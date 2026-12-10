@@ -1,27 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { parseOutcome } from "@/lib/outcome";
+import { outcomeStatusLabels, parseOutcome } from "@/lib/outcome";
 
 const valid = {
-  establishmentId: "3f2b8c1e-0000-4000-8000-000000000000",
-  operator: "Operador Teste",
-  decision: "advance",
-  reason: "Atende os critérios",
+  establishmentId: "local-1",
+  operatorId: "operador-1",
+  status: "negotiating",
+  reason: "",
 };
 
 describe("parseOutcome", () => {
-  it("aceita um desfecho completo e apara os textos", () => {
-    expect(parseOutcome({ ...valid, operator: "  Operador Teste  " })).toEqual(valid);
+  it("aceita os desfechos sem motivo, com motivo vazio virando null", () => {
+    for (const status of ["negotiating", "agreement_closed", "installed"]) {
+      expect(parseOutcome({ ...valid, status })).toEqual({ ...valid, status, reason: null });
+    }
   });
 
-  it.each(["establishmentId", "operator", "reason"])("recusa %s em branco", (key) => {
-    expect(parseOutcome({ ...valid, [key]: "  " })).toBeNull();
+  it("exige motivo quando não fechou", () => {
+    expect(parseOutcome({ ...valid, status: "not_closed", reason: "  " })).toBeNull();
+    expect(parseOutcome({ ...valid, status: "not_closed", reason: " Preço do aluguel " })).toEqual({
+      ...valid,
+      status: "not_closed",
+      reason: "Preço do aluguel",
+    });
   });
 
-  it("recusa decisão fora da lista", () => {
-    expect(parseOutcome({ ...valid, decision: "talvez" })).toBeNull();
-  });
-
-  it.each([null, "texto", {}])("recusa corpo inválido: %j", (body) => {
+  it.each([
+    { ...valid, status: "advance" },
+    { ...valid, establishmentId: " " },
+    { ...valid, operatorId: "" },
+    { ...valid, reason: "x".repeat(501) },
+    null,
+    "texto",
+  ])("recusa desfecho inválido: %j", (body) => {
     expect(parseOutcome(body)).toBeNull();
+  });
+
+  it("tem rótulo para os quatro desfechos", () => {
+    expect(outcomeStatusLabels).toEqual({
+      negotiating: "Em negociação",
+      agreement_closed: "Acordo fechado",
+      installed: "Ponto instalado",
+      not_closed: "Não fechou",
+    });
   });
 });
