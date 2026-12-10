@@ -41,11 +41,22 @@ function Cell({ point }: { point: DataPoint | null }) {
   );
 }
 
-export default function Comparison() {
+export default function Comparison({ operatorId }: { operatorId?: string }) {
   const [establishments, setEstablishments] = useState<Establishment[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [criteria, setCriteria] = useState<OperatorCriteria | null>(null);
+
+  useEffect(() => {
+    if (!operatorId) return;
+    fetch(`/api/operators/${operatorId}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const body = await response.json();
+        setCriteria(body.operator.criteria);
+      })
+      .catch(() => setFailed(true));
+  }, [operatorId]);
 
   useEffect(() => {
     fetch("/api/establishments")

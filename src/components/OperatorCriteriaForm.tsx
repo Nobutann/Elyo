@@ -9,9 +9,10 @@ import {
   type OperatorCriteriaErrors,
   type OperatorCriteriaFormValues,
 } from "@/lib/operator-criteria";
+import { establishmentTypes, rmrCities } from "@/lib/site";
 
 type FieldKey = keyof OperatorCriteriaFormValues;
-type ChangeHandler = (id: FieldKey, value: string | boolean) => void;
+type ChangeHandler = (id: FieldKey, value: string | boolean | string[]) => void;
 
 const controlClass = (error?: string) =>
   `rounded-lg border bg-ink px-3 py-2 text-mist outline-none focus:ring-2 focus:ring-brand-orange ${
@@ -86,6 +87,7 @@ function SelectField({
   id,
   label,
   value,
+  hint,
   onChange,
   choices,
   placeholder,
@@ -100,6 +102,7 @@ function SelectField({
         name={id}
         value={value}
         onChange={(e) => onChange(id, e.target.value)}
+        aria-describedby={describedBy(id, hint)}
         className={controlClass()}
       >
         <option value="">{placeholder}</option>
@@ -109,6 +112,7 @@ function SelectField({
           </option>
         ))}
       </select>
+      <Messages id={id} hint={hint} />
     </div>
   );
 }
@@ -141,14 +145,64 @@ function CheckboxField({
   );
 }
 
+function CheckboxGroup({
+  id,
+  legend,
+  hint,
+  error,
+  choices,
+  selected,
+  onChange,
+}: {
+  id: "regions" | "siteTypes";
+  legend: string;
+  hint: string;
+  error?: string;
+  choices: [string, string][];
+  selected: string[];
+  onChange: ChangeHandler;
+}) {
+  return (
+    <fieldset aria-describedby={describedBy(id, hint, error)} className="flex flex-col gap-2">
+      <legend className="text-sm font-medium text-mist">{legend}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {choices.map(([key, name]) => {
+          const inputId = `${id}-${key}`;
+          return (
+            <div key={key} className="flex items-start gap-2">
+              <input
+                id={inputId}
+                type="checkbox"
+                checked={selected.includes(key)}
+                onChange={(e) =>
+                  onChange(
+                    id,
+                    e.target.checked ? [...selected, key] : selected.filter((item) => item !== key),
+                  )
+                }
+                className="mt-1 h-4 w-4 accent-brand-orange"
+              />
+              <label htmlFor={inputId} className="text-sm text-mist">
+                {name}
+              </label>
+            </div>
+          );
+        })}
+      </div>
+      <Messages id={id} hint={hint} error={error} />
+    </fieldset>
+  );
+}
+
 const fieldsetClass =
   "flex flex-col gap-4 rounded-2xl border border-mist/15 bg-ink/70 p-6 backdrop-blur";
 
 type OperatorCriteriaFormProps = {
-  onSubmit: (criteria: OperatorCriteria) => void;
+  sending?: boolean;
+  onSubmit: (criteria: OperatorCriteria, form: OperatorCriteriaFormValues) => void;
 };
 
-export default function OperatorCriteriaForm({ onSubmit }: OperatorCriteriaFormProps) {
+export default function OperatorCriteriaForm({ sending = false, onSubmit }: OperatorCriteriaFormProps) {
   const [form, setForm] = useState<OperatorCriteriaFormValues>(
     emptyOperatorCriteriaForm,
   );
@@ -167,7 +221,7 @@ export default function OperatorCriteriaForm({ onSubmit }: OperatorCriteriaFormP
       return;
     }
     setErrors({});
-    onSubmit(result.value);
+    onSubmit(result.value, form);
   }
 
   return (
@@ -175,11 +229,13 @@ export default function OperatorCriteriaForm({ onSubmit }: OperatorCriteriaFormP
       <fieldset className={fieldsetClass}>
         <legend className="px-2 text-lg font-bold text-brand-orange">Operador</legend>
         <TextField id="name" label="Nome do operador" value={form.name} error={errors.name} onChange={handleChange} />
-        <TextField
+        <CheckboxGroup
           id="regions"
-          label="Cidades de interesse"
-          value={form.regions}
-          hint="Separe por vírgula. Em branco, qualquer cidade."
+          legend="Municípios de interesse"
+          hint="Nenhum marcado: qualquer município da RMR."
+          error={errors.regions}
+          choices={rmrCities.map((city): [string, string] => [city, city])}
+          selected={form.regions}
           onChange={handleChange}
         />
       </fieldset>
@@ -198,9 +254,28 @@ export default function OperatorCriteriaForm({ onSubmit }: OperatorCriteriaFormP
         <SelectField
           id="chargerType"
           label="Tipo de carregador"
+          hint="Comparado com a permanência média do local: AC para permanência longa, DC para curta."
           value={form.chargerType}
           choices={Object.entries(chargerTypes)}
           placeholder="Sem preferência"
+          onChange={handleChange}
+        />
+        <TextField
+          id="minSpots"
+          label="Vagas mínimas"
+          value={form.minSpots}
+          error={errors.minSpots}
+          hint="Deixe em branco se não for um critério."
+          inputMode="decimal"
+          onChange={handleChange}
+        />
+        <CheckboxGroup
+          id="siteTypes"
+          legend="Tipos de local preferidos"
+          hint="Nenhum marcado: qualquer tipo."
+          error={errors.siteTypes}
+          choices={Object.entries(establishmentTypes)}
+          selected={form.siteTypes}
           onChange={handleChange}
         />
         <CheckboxField id="requires24h" label="Exige funcionamento 24 horas" checked={form.requires24h} onChange={handleChange} />
@@ -210,9 +285,10 @@ export default function OperatorCriteriaForm({ onSubmit }: OperatorCriteriaFormP
       <div className="md:col-span-2">
         <button
           type="submit"
+          disabled={sending}
           className="rounded-lg bg-brand-orange px-6 py-3 font-bold text-ink transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
         >
-          Aplicar ao Passaporte de exemplo
+          {sending ? "Salvando..." : "Ver locais compatíveis"}
         </button>
       </div>
     </form>

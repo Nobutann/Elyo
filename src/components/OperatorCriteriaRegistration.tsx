@@ -1,44 +1,49 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import OperatorCriteriaForm from "@/components/OperatorCriteriaForm";
-import PassportView from "@/components/PassportView";
-import { applyOperatorCriteria, type OperatorCriteria } from "@/lib/operator-criteria";
-import { sampleEstablishment } from "@/lib/passport-sample";
+import type { OperatorCriteria, OperatorCriteriaFormValues } from "@/lib/operator-criteria";
 
 export default function OperatorCriteriaRegistration() {
-  const [criteria, setCriteria] = useState<OperatorCriteria | null>(null);
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
 
-  if (criteria) {
-    return (
-      <>
-        <PassportView
-          {...sampleEstablishment}
-          passport={applyOperatorCriteria(sampleEstablishment.passport, criteria)}
-          sample
-        />
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-6 pb-16 print:hidden">
-          <p>Critérios de: {criteria.name}</p>
-          <button
-            type="button"
-            onClick={() => setCriteria(null)}
-            className="rounded-lg border border-brand-purple px-4 py-2 font-bold text-brand-purple transition hover:bg-brand-purple/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
-          >
-            Voltar à ficha
-          </button>
-        </div>
-      </>
-    );
+  async function handleSubmit(_criteria: OperatorCriteria, form: OperatorCriteriaFormValues) {
+    setSending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/operators", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!response.ok) throw new Error();
+      const { id } = await response.json();
+      router.push(`/comparativo?operador=${id}`);
+    } catch {
+      setError("Não foi possível salvar a ficha. Tente de novo.");
+      setSending(false);
+    }
   }
 
   return (
     <main className="mx-auto max-w-5xl px-6 pb-16">
       <h1 className="text-3xl font-bold md:text-4xl">Ficha de critérios do operador</h1>
       <p className="mt-2 text-mist/80">
+        Grátis. Usamos seus critérios para montar o comparativo de 3 a 5 locais.
+      </p>
+      <p className="mt-2 text-sm text-mist/70">
         Critério em branco não é avaliado. Dado que o local não informou fica
         como desconhecido e não descarta.
       </p>
-      <OperatorCriteriaForm onSubmit={setCriteria} />
+      {error && (
+        <p role="alert" className="mt-4 text-red-300">
+          {error}
+        </p>
+      )}
+      <OperatorCriteriaForm sending={sending} onSubmit={handleSubmit} />
     </main>
   );
 }
