@@ -1,0 +1,26 @@
+import { validateEstablishment } from "@/lib/establishment";
+import { readEstablishmentForm } from "@/lib/establishment-body";
+import { createServerSupabase } from "@/lib/supabase";
+
+export async function POST(request: Request) {
+  const form = readEstablishmentForm(await request.json().catch(() => null));
+  if (!form) return Response.json({ error: "invalid_body" }, { status: 400 });
+
+  const result = validateEstablishment(form);
+  if (!result.ok) {
+    return Response.json({ errors: result.errors }, { status: 422 });
+  }
+
+  const { data, error } = await createServerSupabase()
+    .from("establishments")
+    .insert(result.value)
+    .select("id")
+    .single();
+
+  if (error) {
+    console.error(error);
+    return Response.json({ error: "save_failed" }, { status: 500 });
+  }
+
+  return Response.json({ id: data.id }, { status: 201 });
+}

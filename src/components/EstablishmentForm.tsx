@@ -130,7 +130,10 @@ const fieldsetClass =
   "flex flex-col gap-4 rounded-2xl border border-mist/15 bg-ink/70 p-6 backdrop-blur";
 
 type EstablishmentFormProps = {
-  onSubmit: (submission: EstablishmentSubmission) => void;
+  onSubmit: (
+    submission: EstablishmentSubmission,
+    form: EstablishmentFormValues,
+  ) => void;
 };
 
 export default function EstablishmentForm({ onSubmit }: EstablishmentFormProps) {
@@ -150,7 +153,7 @@ export default function EstablishmentForm({ onSubmit }: EstablishmentFormProps) 
       return;
     }
     setErrors({});
-    onSubmit(result.value);
+    onSubmit(result.value, form);
   }
 
   return (
