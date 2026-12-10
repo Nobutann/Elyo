@@ -1,4 +1,5 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { sameSecret } from "@/lib/secret";
 import { createServerSupabase } from "@/lib/supabase";
 import {
   FILES_BUCKET,
@@ -7,13 +8,6 @@ import {
   validateUpload,
   type UploadKind,
 } from "@/lib/uploads";
-
-function sameToken(expected: string | null, received: string): boolean {
-  if (!expected || !received) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(received);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 export async function POST(
   request: Request,
@@ -34,7 +28,7 @@ export async function POST(
     .select("passport, upload_token")
     .eq("id", id)
     .maybeSingle();
-  if (!current.data || !sameToken(current.data.upload_token, token)) {
+  if (!current.data || !sameSecret(current.data.upload_token, token)) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
