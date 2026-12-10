@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import PassportView from "@/components/PassportView";
 import { samplePassport } from "@/lib/passport-sample";
 import { createServerSupabase } from "@/lib/supabase";
+import PassportUpdateForm from "@/components/PassportUpdateForm";
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -41,6 +42,9 @@ export default async function PassportPage({ params }: PageProps) {
         title={`Passaporte: ${establishment.name}`}
         passport={establishment.passport}
       />
+      {id !== "exemplo" && (
+        <PassportUpdateForm id={id} passport={establishment.passport} />
+      )}
     </>
   );
 }
