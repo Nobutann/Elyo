@@ -24,3 +24,19 @@ export async function POST(request: Request) {
 
   return Response.json({ id: data.id }, { status: 201 });
 }
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const { data, error } = await createServerSupabase()
+    .from("establishments")
+    .select("id, name, passport")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error(error);
+    return Response.json({ error: "load_failed" }, { status: 500 });
+  }
+
+  return Response.json({ establishments: data });
+}
