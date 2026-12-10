@@ -1,29 +1,172 @@
 import { notFound, redirect } from "next/navigation";
+import PassportCostForm from "@/components/PassportCostForm";
 import PassportUpdateForm from "@/components/PassportUpdateForm";
 import PassportView from "@/components/PassportView";
+import type { DataPoint, DataStatus } from "@/lib/passport";
+import { totalCosts, type CostStage } from "@/lib/passport-costs";
+import {
+  costStageLabels,
+  fieldLabels,
+  formatPointValue,
+  statusLabels,
+} from "@/lib/passport-labels";
+import { loadPassportRecord } from "@/lib/passport-record";
 import { createServerSupabase } from "@/lib/supabase";
 import { getTeamUser } from "@/lib/team-session";
 
 type PageProps = { params: Promise<{ id: string }> };
 
+type HistoryRow = {
+  id: string;
+  field: string;
+  previous_value: DataPoint["value"];
+  previous_status: DataStatus;
+  new_value: DataPoint["value"];
+  new_status: DataStatus;
+  changed_by_email: string;
+  changed_at: string;
+};
+
+type CostRow = {
+  id: string;
+  stage: CostStage;
+  minutes: number | null;
+  amount: number | null;
+  recorded_by_email: string;
+  created_at: string;
+};
+
+const cellClass = "border-t border-mist/15 p-3 align-top";
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("pt-BR", {
+    timeZone: "America/Recife",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+function formatMoney(amount: number): string {
+  return amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function describe(value: DataPoint["value"], status: DataStatus): string {
+  return `${formatPointValue(value)} (${statusLabels[status].text})`;
+}
+
 export default async function TeamPassportPage({ params }: PageProps) {
   if (!(await getTeamUser())) redirect("/equipe/login");
   const { id } = await params;
 
-  const { data, error } = await createServerSupabase()
-    .from("establishments")
-    .select("name, passport, created_at")
-    .eq("id", id)
-    .maybeSingle();
-  // 22P02: o id da URL não é um uuid
-  if (error && error.code !== "22P02") throw error;
-  if (!data) notFound();
+  const record = await loadPassportRecord(id);
+  if (!record) notFound();
+
+  const supabase = createServerSupabase();
+  const [history, costs] = await Promise.all([
+    supabase
+      .from("passport_history")
+      .select("id, field, previous_value, previous_status, new_value, new_status, changed_by_email, changed_at")
+      .eq("establishment_id", id)
+      .order("changed_at", { ascending: false }),
+    supabase
+      .from("passport_costs")
+      .select("id, stage, minutes, amount, recorded_by_email, created_at")
+      .eq("establishment_id", id)
+      .order("created_at"),
+  ]);
+  if (history.error) throw history.error;
+  if (costs.error) throw costs.error;
+  const historyRows = (history.data ?? []) as HistoryRow[];
+  const costRows = ((costs.data ?? []) as CostRow[]).map((row) => ({
+    ...row,
+    amount: row.amount === null ? null : Number(row.amount),
+  }));
+  const total = totalCosts(costRows);
 
   return (
     <>
-      <PassportView name={data.name} passport={data.passport} updatedAt={data.created_at} />
+      <PassportView
+        name={record.name}
+        passport={record.passport}
+        updatedAt={record.lastChange?.changedAt ?? record.createdAt}
+        verifiedBy={record.lastChange?.changedByEmail}
+      />
       <div className="print:hidden">
-        <PassportUpdateForm id={id} passport={data.passport} />
+        <PassportUpdateForm id={id} passport={record.passport} />
+
+        <section aria-labelledby="history-title" className="mx-auto max-w-5xl px-6 pb-16">
+          <h2 id="history-title" className="text-lg font-bold text-brand-orange">
+            Histórico de alterações
+          </h2>
+          {historyRows.length === 0 ? (
+            <p className="mt-3 text-sm text-mist/70">Nenhuma alteração registrada.</p>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[40rem] text-left text-sm">
+                <thead className="text-mist/70">
+                  <tr>
+                    <th scope="col" className="p-3">Data</th>
+                    <th scope="col" className="p-3">Dado</th>
+                    <th scope="col" className="p-3">Antes</th>
+                    <th scope="col" className="p-3">Depois</th>
+                    <th scope="col" className="p-3">Quem alterou</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historyRows.map((row) => (
+                    <tr key={row.id}>
+                      <td className={cellClass}>{formatDateTime(row.changed_at)}</td>
+                      <th scope="row" className={`${cellClass} font-medium`}>{fieldLabels(row.field)}</th>
+                      <td className={cellClass}>{describe(row.previous_value, row.previous_status)}</td>
+                      <td className={cellClass}>{describe(row.new_value, row.new_status)}</td>
+                      <td className={cellClass}>{row.changed_by_email}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="costs-title" className="mx-auto max-w-5xl px-6 pb-16">
+          <h2 id="costs-title" className="text-lg font-bold text-brand-orange">
+            Tempo e custo deste Passaporte
+          </h2>
+          <PassportCostForm id={id} />
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-left text-sm">
+              <caption className="sr-only">Tempo e custo por etapa</caption>
+              <thead className="text-mist/70">
+                <tr>
+                  <th scope="col" className="p-3">Etapa</th>
+                  <th scope="col" className="p-3">Tempo (min)</th>
+                  <th scope="col" className="p-3">Custo</th>
+                  <th scope="col" className="p-3">Registrado por</th>
+                  <th scope="col" className="p-3">Data</th>
+                </tr>
+              </thead>
+              <tbody>
+                {costRows.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row" className={`${cellClass} font-medium`}>{costStageLabels[row.stage]}</th>
+                    <td className={cellClass}>{row.minutes ?? "Não informado"}</td>
+                    <td className={cellClass}>{row.amount === null ? "Não informado" : formatMoney(row.amount)}</td>
+                    <td className={cellClass}>{row.recorded_by_email}</td>
+                    <td className={cellClass}>{formatDateTime(row.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold">
+                  <th scope="row" className={cellClass}>Total</th>
+                  <td className={cellClass}>{total.minutes}</td>
+                  <td className={cellClass}>{formatMoney(total.amount)}</td>
+                  <td className={cellClass} colSpan={2} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
       </div>
     </>
   );
