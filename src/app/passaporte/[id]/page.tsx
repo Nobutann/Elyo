@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import BrandHeader from "@/components/BrandHeader";
+import SiteHeader from "@/components/SiteHeader";
 import PassportView from "@/components/PassportView";
 import { canOpenFullPassport } from "@/lib/passport-access";
 import { findAccessGrant } from "@/lib/passport-access-store";
@@ -20,7 +20,7 @@ export default async function PassportPage({ params, searchParams }: PageProps) 
   if (id === "exemplo") {
     return (
       <>
-        <BrandHeader />
+        <SiteHeader />
         <PassportView {...sampleEstablishment} sample />
       </>
     );
@@ -33,7 +33,7 @@ export default async function PassportPage({ params, searchParams }: PageProps) 
   if (!canOpenFullPassport({ isTeam, establishmentId: id, grant })) {
     return (
       <>
-        <BrandHeader />
+        <SiteHeader />
         <main className="mx-auto max-w-5xl px-6 pb-16">
           <h1 className="text-3xl font-bold md:text-4xl">Passaporte de acesso restrito</h1>
           <p className="mt-4 max-w-3xl text-mist/80">
@@ -59,7 +59,7 @@ export default async function PassportPage({ params, searchParams }: PageProps) 
 
   return (
     <>
-      <BrandHeader />
+      <SiteHeader />
       <PassportView
         name={record.name}
         passport={record.passport}

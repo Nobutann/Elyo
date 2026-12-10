@@ -9,7 +9,8 @@ const spaceGrotesk = Space_Grotesk({
 
 export const metadata: Metadata = {
   title: "Elyo",
-  description: "Passaporte de Oportunidade: triagem de locais para expansão de recarga de veículos elétricos",
+  description:
+    "Passaporte de Oportunidade: pré-qualificação de locais para recarga de veículos elétricos na Região Metropolitana do Recife",
 };
 
 export default function RootLayout({
