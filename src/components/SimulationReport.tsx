@@ -11,7 +11,6 @@ import { createSimulationStore, type SavedSimulation } from "@/lib/storage";
 import { viabilityStates } from "@/lib/viability";
 import OperatorFeedbackPanel from "./OperatorFeedback";
 import QuotePanel from "./QuotePanel";
-import OperationsPanel from "./OperationsPanel";
 import { formatQuoteMoney } from "@/lib/quotes";
 import styles from "./SimulationReport.module.css";
 
@@ -233,7 +232,6 @@ export default function SimulationReportView({ id }: { id: string }) {
       </article>
       <OperatorFeedbackPanel saved={saved} />
       <QuotePanel saved={saved} points={report.points} />
-      <OperationsPanel saved={saved} capex={report.capex} blocked={report.blocked} />
     </main>
   );
 }

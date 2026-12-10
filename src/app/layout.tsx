@@ -8,8 +8,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Elyo | Simulador",
-  description: "A inteligência por trás da sua energia",
+  title: "Elyo",
+  description: "Passaporte de Oportunidade: triagem de locais para expansão de recarga de veículos elétricos",
 };
 
 export default function RootLayout({
