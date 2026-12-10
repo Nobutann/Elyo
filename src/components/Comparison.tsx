@@ -15,6 +15,7 @@ import {
 } from "@/lib/passport-labels";
 
 type Establishment = { id: string; name: string; passport: Passport };
+type Preview = { id: string; letter: string; title: string; passport: Passport };
 
 function Cell({ point }: { point: DataPoint | null }) {
   const status = statusLabels[point?.status ?? "unknown"];
@@ -51,7 +52,13 @@ export default function Comparison() {
       .then(async (response) => {
         if (!response.ok) throw new Error();
         const body = await response.json();
-        setEstablishments(body.establishments);
+        setEstablishments(
+          body.establishments.map((item: Preview) => ({
+            id: item.id,
+            name: `Local ${item.letter} · ${item.title}`,
+            passport: item.passport,
+          })),
+        );
       })
       .catch(() => setFailed(true));
   }, []);

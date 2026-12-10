@@ -1,5 +1,6 @@
 import { validateEstablishment } from "@/lib/establishment";
 import { readEstablishmentForm } from "@/lib/establishment-body";
+import { previewLetter, toPreview } from "@/lib/preview";
 import { createServerSupabase } from "@/lib/supabase";
 
 export async function POST(request: Request) {
@@ -30,7 +31,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const { data, error } = await createServerSupabase()
     .from("establishments")
-    .select("id, name, passport")
+    .select("id, passport")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -38,5 +39,11 @@ export async function GET() {
     return Response.json({ error: "load_failed" }, { status: 500 });
   }
 
-  return Response.json({ establishments: data });
+  return Response.json({
+    establishments: data.map((row, index) => ({
+      id: row.id,
+      letter: previewLetter(index),
+      ...toPreview(row.passport),
+    })),
+  });
 }
