@@ -13,6 +13,7 @@ import {
 import { loadPassportRecord } from "@/lib/passport-record";
 import { createServerSupabase } from "@/lib/supabase";
 import { getTeamUser } from "@/lib/team-session";
+import { FILES_BUCKET } from "@/lib/uploads";
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -62,7 +63,7 @@ export default async function TeamPassportPage({ params }: PageProps) {
   if (!record) notFound();
 
   const supabase = createServerSupabase();
-  const [history, costs] = await Promise.all([
+  const [history, costs, contact, files] = await Promise.all([
     supabase
       .from("passport_history")
       .select("id, field, previous_value, previous_status, new_value, new_status, changed_by_email, changed_at")
@@ -73,7 +74,23 @@ export default async function TeamPassportPage({ params }: PageProps) {
       .select("id, stage, minutes, amount, recorded_by_email, created_at")
       .eq("establishment_id", id)
       .order("created_at"),
+    supabase
+      .from("contacts")
+      .select("name, role, phone, email")
+      .eq("establishment_id", id)
+      .maybeSingle(),
+    supabase.storage.from(FILES_BUCKET).list(id, { limit: 100 }),
   ]);
+  if (contact.error) throw contact.error;
+  if (files.error) throw files.error;
+  const fileLinks = await Promise.all(
+    files.data.map(async (file) => {
+      const signed = await supabase.storage
+        .from(FILES_BUCKET)
+        .createSignedUrl(`${id}/${file.name}`, 600);
+      return { name: file.name, url: signed.data?.signedUrl ?? null };
+    }),
+  );
   if (history.error) throw history.error;
   if (costs.error) throw costs.error;
   const historyRows = (history.data ?? []) as HistoryRow[];
@@ -93,6 +110,53 @@ export default async function TeamPassportPage({ params }: PageProps) {
       />
       <div className="print:hidden">
         <PassportUpdateForm id={id} passport={record.passport} />
+
+        <section aria-labelledby="contact-title" className="mx-auto max-w-5xl px-6 pb-16">
+          <h2 id="contact-title" className="text-lg font-bold text-brand-orange">
+            Contato do decisor
+          </h2>
+          {contact.data ? (
+            <dl className="mt-3 grid gap-3 text-sm md:grid-cols-4">
+              {[
+                ["Nome", contact.data.name],
+                ["Cargo", contact.data.role],
+                ["Telefone", contact.data.phone],
+                ["E-mail", contact.data.email],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-mist/70">{label}</dt>
+                  <dd className="font-bold">{value ?? "Não informado"}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-3 text-sm text-mist/70">Nenhum contato registrado.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="files-title" className="mx-auto max-w-5xl px-6 pb-16">
+          <h2 id="files-title" className="text-lg font-bold text-brand-orange">
+            Arquivos enviados
+          </h2>
+          {fileLinks.length === 0 ? (
+            <p className="mt-3 text-sm text-mist/70">Nenhum arquivo enviado.</p>
+          ) : (
+            <ul className="mt-3 list-disc pl-5 text-sm">
+              {fileLinks.map((file) => (
+                <li key={file.name}>
+                  {file.url ? (
+                    <a href={file.url} target="_blank" rel="noreferrer" className="text-brand-purple underline">
+                      {file.name}
+                    </a>
+                  ) : (
+                    file.name
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-mist/60">Os links valem por 10 minutos.</p>
+        </section>
 
         <section aria-labelledby="history-title" className="mx-auto max-w-5xl px-6 pb-16">
           <h2 id="history-title" className="text-lg font-bold text-brand-orange">
