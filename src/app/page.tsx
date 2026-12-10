@@ -61,14 +61,6 @@ export default function Home() {
             ))}
           </ul>
         </nav>
-        <Link
-          href="/simulador"
-          className="mt-6 inline-flex items-center gap-2 rounded-lg border border-brand-purple/60 px-4 py-2 text-sm font-medium text-brand-purple hover:border-brand-purple hover:bg-brand-purple/10 focus:outline-none focus:ring-2 focus:ring-brand-purple"
-        >
-          Simulador de viabilidade (versão de teste)
-          <span aria-hidden="true">→</span>
-        </Link>
-
         <p className="mt-10 max-w-3xl text-sm text-mist/70">
           Triagem preliminar. Não substitui vistoria, laudo, ART nem aprovação
           da distribuidora. A Elyo atua antes da implantação: não opera

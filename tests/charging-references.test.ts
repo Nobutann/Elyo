@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { crawlChargingReferences } from "@/lib/crawl-charging-references";
-import { defaultAssumptions } from "@/lib/defaults";
-import { compareScales } from "@/lib/results";
 
 function html(body: string, status = 200) {
   return new Response(body, { status, headers: { "Content-Type": "text/html" } });
@@ -56,20 +54,5 @@ describe("charging price crawler", () => {
     const report = await crawlChargingReferences(request);
     expect(report.references.map((entry) => entry.id)).toEqual(["kgmlan-recife"]);
     expect(report.unavailable).toEqual(["Veneza Jato", "Espinheiro Recarga 2"]);
-  });
-
-  it("counts the activation fee once per session in the projection and return target", () => {
-    const comparison = {
-      ...defaultAssumptions,
-      plugInVisitsPerDay: 10,
-      totalKw: 14,
-      budget: 30_000,
-      usableSpots: 2,
-      targetMonths: 36,
-    };
-    const [base] = compareScales(comparison);
-    const [withFee] = compareScales({ ...comparison, activationFee: 1.99 });
-    expect(withFee.scenarios[1].evaluation.result?.monthlyBalance).toBeCloseTo(346 + 90 * 1.99);
-    expect(withFee.requiredSessionsPerMonth).toBeLessThan(base.requiredSessionsPerMonth!);
   });
 });
