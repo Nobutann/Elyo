@@ -220,9 +220,9 @@ describe("applyOperatorCriteria", () => {
 
   it("critério não atendido leva a descartar um local que avançaria", () => {
     const passport = readyPassport();
-    expect(recommendNextStep(passport)).toBe("advance");
+    expect(recommendNextStep(passport).step).toBe("advance");
     const evaluated = applyOperatorCriteria(passport, criteria({ minPower: 50 }));
-    expect(recommendNextStep(evaluated)).toBe("discard");
+    expect(recommendNextStep(evaluated).step).toBe("discard");
   });
 
   it("critério atendido mantém o próximo passo", () => {
@@ -230,6 +230,6 @@ describe("applyOperatorCriteria", () => {
       readyPassport(),
       criteria({ minPower: 22 }),
     );
-    expect(recommendNextStep(evaluated)).toBe("advance");
+    expect(recommendNextStep(evaluated).step).toBe("advance");
   });
 });

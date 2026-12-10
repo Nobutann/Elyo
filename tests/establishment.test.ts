@@ -80,22 +80,22 @@ describe("validateEstablishment", () => {
 
   it("dono sem interesse leva a descartar", () => {
     const passport = passportOf(filled({ ownerInterest: "no" }));
-    expect(recommendNextStep(passport)).toBe("discard");
+    expect(recommendNextStep(passport).step).toBe("discard");
   });
 
   it("potência zero leva a descartar", () => {
     const passport = passportOf(filled({ availablePower: "0" }));
-    expect(recommendNextStep(passport)).toBe("discard");
+    expect(recommendNextStep(passport).step).toBe("discard");
   });
 
   it("sem fatura informada leva a pedir dado", () => {
     const passport = passportOf(
       filled({ ownerInterest: "yes", tariffGroup: "B3", siteSecurity: "yes" }),
     );
-    expect(recommendNextStep(passport)).toBe("request_data");
+    expect(recommendNextStep(passport).step).toBe("request_data");
   });
 
-  it("com críticos documentais e potência só estimada leva a vistoriar", () => {
+  it("fatura só disponível para envio continua pedindo dado", () => {
     const passport = passportOf(
       filled({
         ownerInterest: "yes",
@@ -105,6 +105,9 @@ describe("validateEstablishment", () => {
         siteSecurity: "yes",
       }),
     );
-    expect(recommendNextStep(passport)).toBe("inspect");
+    expect(recommendNextStep(passport)).toEqual({
+      step: "request_data",
+      reasons: ["invoice_missing"],
+    });
   });
 });

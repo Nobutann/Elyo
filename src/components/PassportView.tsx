@@ -18,7 +18,7 @@ type PassportViewProps = {
 };
 
 export default function PassportView({ title, passport }: PassportViewProps) {
-  const step = nextStepLabels[recommendNextStep(passport)];
+  const step = nextStepLabels[recommendNextStep(passport).step];
   const dimensions = Object.keys(dimensionLabels) as (keyof Passport)[];
 
   return (

@@ -26,8 +26,8 @@ describe("applyPassportUpdate", () => {
     const withInvoice = applyPassportUpdate(samplePassport, invoice);
     const complete = applyPassportUpdate(withInvoice!, power);
 
-    expect(recommendNextStep(withInvoice!)).toBe("inspect");
-    expect(recommendNextStep(complete!)).toBe("advance");
+    expect(recommendNextStep(withInvoice!).step).toBe("inspect");
+    expect(recommendNextStep(complete!).step).toBe("advance");
   });
 
   it("converte sim e não em booleano", () => {

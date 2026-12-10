@@ -3,6 +3,7 @@ import {
   dimensionLabels,
   fieldLabels,
   nextStepLabels,
+  reasonLabels,
   statusLabels,
 } from "@/lib/passport-labels";
 
@@ -42,5 +43,56 @@ describe("passport-labels", () => {
   it("usa a chave como rótulo quando o campo não é conhecido", () => {
     expect(fieldLabels("invoice")).toBe("Fatura de energia");
     expect(fieldLabels("campoNovo")).toBe("campoNovo");
+  });
+
+  it("tem rótulo em português para cada motivo do próximo passo", () => {
+    const reasons = [
+      "owner_not_interested",
+      "no_available_power",
+      "operator_criterion_not_met",
+      "outside_service_region",
+      "invoice_missing",
+      "tariff_group_unknown",
+      "owner_interest_unknown",
+      "consent_unknown",
+      "consent_denied",
+      "power_unknown",
+      "power_estimated",
+      "security_unknown",
+      "operator_criterion_estimated",
+      "critical_data_known",
+    ];
+    expect(Object.keys(reasonLabels).sort()).toEqual([...reasons].sort());
+    for (const reason of reasons) {
+      expect(reasonLabels[reason as keyof typeof reasonLabels]).not.toBe("");
+    }
+    expect(reasonLabels.outside_service_region).toBe(
+      "fora da região atendida nesta etapa",
+    );
+  });
+
+  it("tem rótulo para os campos novos do Passaporte", () => {
+    for (const field of [
+      "address",
+      "nearbyChargers",
+      "insideServiceRegion",
+      "utility",
+      "contractedDemand",
+      "networkCapacity",
+      "compatibleCharging",
+      "spotCover",
+      "lighting",
+      "theftHistory",
+      "accessControl",
+      "photos",
+      "decisionMaker",
+      "ownerAuthorization",
+      "revenueModel",
+      "fitSiteType",
+      "fitMinSpots",
+      "fitChargerDwell",
+    ]) {
+      expect(fieldLabels(field)).not.toBe(field);
+    }
   });
 });
