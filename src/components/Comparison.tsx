@@ -5,6 +5,7 @@ import OperatorCriteriaForm from "@/components/OperatorCriteriaForm";
 import { buildComparisonRows, MAX_COMPARED, MIN_COMPARED } from "@/lib/comparison";
 import { applyOperatorCriteria, type OperatorCriteria } from "@/lib/operator-criteria";
 import { recommendNextStep, type DataPoint, type Passport } from "@/lib/passport";
+import OutcomeLog from "@/components/OutcomeLog";
 import {
   dimensionLabels,
   fieldLabels,
@@ -151,6 +152,7 @@ export default function Comparison() {
           </table>
         </div>
       )}
+      {establishments && <OutcomeLog establishments={establishments} />}
     </main>
   );
 }
