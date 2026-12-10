@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import OperatorCriteriaForm from "@/components/OperatorCriteriaForm";
 import { buildComparisonRows, MAX_COMPARED, MIN_COMPARED } from "@/lib/comparison";
@@ -100,16 +101,21 @@ export default function Comparison() {
           </legend>
           {establishments.length === 0 && <p>Nenhum local cadastrado.</p>}
           {establishments.map((item) => (
-            <label key={item.id} className="flex items-center gap-3 py-1">
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(item.id)}
-                disabled={!selectedIds.includes(item.id) && selectedIds.length >= MAX_COMPARED}
-                onChange={() => toggle(item.id)}
-                className="h-4 w-4 accent-brand-orange"
-              />
-              {item.name}
-            </label>
+            <div key={item.id} className="flex items-center justify-between gap-3 py-1">
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(item.id)}
+                  disabled={!selectedIds.includes(item.id) && selectedIds.length >= MAX_COMPARED}
+                  onChange={() => toggle(item.id)}
+                  className="h-4 w-4 accent-brand-orange"
+                />
+                {item.name}
+              </label>
+              <Link href={`/passaporte/${item.id}`} className="text-sm text-brand-purple underline">
+                Ver Passaporte
+              </Link>
+            </div>
           ))}
         </fieldset>
       )}

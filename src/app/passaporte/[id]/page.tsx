@@ -2,12 +2,28 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import PassportView from "@/components/PassportView";
 import { samplePassport } from "@/lib/passport-sample";
+import { createServerSupabase } from "@/lib/supabase";
 
 type PageProps = { params: Promise<{ id: string }> };
 
+async function findPassport(id: string) {
+  if (id === "exemplo") {
+    return { name: "exemplo", passport: samplePassport };
+  }
+  const { data, error } = await createServerSupabase()
+    .from("establishments")
+    .select("name, passport")
+    .eq("id", id)
+    .maybeSingle();
+  // 22P02: o id da URL não é um uuid
+  if (error && error.code !== "22P02") throw error;
+  return data;
+}
+
 export default async function PassportPage({ params }: PageProps) {
   const { id } = await params;
-  if (id !== "exemplo") notFound();
+  const establishment = await findPassport(id);
+  if (!establishment) notFound();
 
   return (
     <>
@@ -22,8 +38,8 @@ export default async function PassportPage({ params }: PageProps) {
         />
       </header>
       <PassportView
-        title="Passaporte de Oportunidade"
-        passport={samplePassport}
+        title={`Passaporte: ${establishment.name}`}
+        passport={establishment.passport}
       />
     </>
   );
