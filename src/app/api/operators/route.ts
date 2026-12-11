@@ -2,20 +2,6 @@ import { readOperatorCriteriaForm, validateOperatorCriteria } from "@/lib/operat
 import { createSecret } from "@/lib/secret";
 import { createServerSupabase } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
-
-export async function GET() {
-  const { data, error } = await createServerSupabase()
-    .from("operators")
-    .select("id, name")
-    .order("name");
-  if (error) {
-    console.error(error);
-    return Response.json({ error: "load_failed" }, { status: 500 });
-  }
-  return Response.json({ operators: data });
-}
-
 export async function POST(request: Request) {
   const form = readOperatorCriteriaForm(await request.json().catch(() => null));
   if (!form) return Response.json({ error: "invalid_body" }, { status: 400 });
