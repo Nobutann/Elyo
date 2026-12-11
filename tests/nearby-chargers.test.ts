@@ -21,7 +21,7 @@ describe("nearbyChargersPoint", () => {
     expect(nearbyChargersPoint("Recife", report, today)).toEqual({
       value: "3 eletropostos públicos publicados em Recife",
       status: "estimated",
-      source: "Vatts e Seguee, consultado em 10/12/2026",
+      source: "Mapa público de eletropostos (Vatts e Seguee), consultado em 10/12/2026",
     });
   });
 

@@ -20,6 +20,6 @@ export function nearbyChargersPoint(
         ? "1 eletroposto público publicado em Recife"
         : `${count} eletropostos públicos publicados em Recife`,
     status: "estimated",
-    source: `${publishers.join(" e ")}, consultado em ${date}`,
+    source: `Mapa público de eletropostos (${publishers.join(" e ")}), consultado em ${date}`,
   };
 }

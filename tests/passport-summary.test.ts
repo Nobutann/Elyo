@@ -158,3 +158,18 @@ describe("Passaporte de exemplo", () => {
     expect(samplePassport.territorial.neighborhood.value).toBe("Boa Viagem");
   });
 });
+
+describe("Passaporte de exemplo coerente", () => {
+  it("decisor proprietário com autorização declarada", () => {
+    expect(samplePassport.commercial_readiness.ownerAuthorization).toMatchObject({
+      value: true,
+      status: "declared",
+    });
+  });
+
+  it("B3 sem demanda contratada e região documentada pela Elyo", () => {
+    expect(samplePassport.technical_energy.contractedDemand.value).toBe("Não se aplica (grupo B)");
+    expect(samplePassport.territorial.insideServiceRegion.status).toBe("documented");
+    expect(samplePassport.territorial.nearbyChargers.source).toMatch(/^Mapa público de eletropostos/);
+  });
+});
