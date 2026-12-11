@@ -183,7 +183,12 @@ export function validateEstablishment(form: EstablishmentFormValues): Establishm
       establishmentType: declared(establishmentTypes[typeKey]),
       address: fromText(form.address),
       nearbyChargers: unknownPoint,
-      insideServiceRegion: declared(insideRegion),
+      insideServiceRegion: {
+        value: insideRegion,
+        status: "documented",
+        source: "Conferido pela Elyo no mapa da RMR",
+        documentType: "map",
+      },
     },
     technical_energy: {
       invoice: unknownPoint,
@@ -200,7 +205,12 @@ export function validateEstablishment(form: EstablishmentFormValues): Establishm
       utility: insideRegion
         ? { value: "Neoenergia Pernambuco", status: "estimated", source: "Área de concessão do município" }
         : unknownPoint,
-      contractedDemand: demand.status === "ok" ? declared(demand.value) : unknownPoint,
+      contractedDemand:
+        form.tariffGroup === "B3"
+          ? declared("Não se aplica (grupo B)")
+          : demand.status === "ok"
+            ? declared(demand.value)
+            : unknownPoint,
       networkCapacity: { value: null, status: "unknown", source: NETWORK_CAPACITY_SOURCE },
     },
     technology_use: {

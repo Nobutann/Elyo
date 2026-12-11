@@ -128,7 +128,12 @@ describe("Passaporte gerado pelo cadastro", () => {
   it("cidade da RMR fica dentro da região, com distribuidora estimada", () => {
     const { territorial, technical_energy } = passportOf(filled({ city: "Olinda" }));
     expect(territorial.city.value).toBe("Olinda/PE");
-    expect(territorial.insideServiceRegion).toMatchObject({ value: true, status: "declared" });
+    expect(territorial.insideServiceRegion).toEqual({
+      value: true,
+      status: "documented",
+      source: "Conferido pela Elyo no mapa da RMR",
+      documentType: "map",
+    });
     expect(technical_energy.utility).toMatchObject({
       value: "Neoenergia Pernambuco",
       status: "estimated",
@@ -138,7 +143,7 @@ describe("Passaporte gerado pelo cadastro", () => {
   it("outra cidade registra o local fora da região e leva a descartar", () => {
     const passport = passportOf(filled({ city: "other", otherCity: "Caruaru" }));
     expect(passport.territorial.city.value).toBe("Caruaru");
-    expect(passport.territorial.insideServiceRegion.value).toBe(false);
+    expect(passport.territorial.insideServiceRegion).toMatchObject({ value: false, status: "documented" });
     expect(passport.technical_energy.utility.status).toBe("unknown");
     expect(recommendNextStep(passport)).toEqual({
       step: "discard",
@@ -168,14 +173,17 @@ describe("Passaporte gerado pelo cadastro", () => {
     );
   });
 
-  it("demanda contratada só vale para o grupo A", () => {
+  it("demanda contratada só vale para o grupo A; no B3 não se aplica", () => {
     expect(
       passportOf(filled({ tariffGroup: "A4", contractedDemand: "75" })).technical_energy
         .contractedDemand,
     ).toMatchObject({ value: 75, status: "declared" });
     expect(
       passportOf(filled({ tariffGroup: "B3", contractedDemand: "75" })).technical_energy
-        .contractedDemand.status,
+        .contractedDemand,
+    ).toMatchObject({ value: "Não se aplica (grupo B)", status: "declared" });
+    expect(
+      passportOf(filled({ tariffGroup: "" })).technical_energy.contractedDemand.status,
     ).toBe("unknown");
   });
 

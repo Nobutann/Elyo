@@ -135,7 +135,7 @@ const knownFields: Record<string, string> = {
   city: "Cidade",
   establishmentType: "Tipo de estabelecimento",
   address: "Endereço",
-  nearbyChargers: "Eletropostos próximos",
+  nearbyChargers: "Eletropostos publicados na cidade",
   insideServiceRegion: "Dentro da Região Metropolitana do Recife",
   utility: "Distribuidora",
   contractedDemand: "Demanda contratada (kW)",

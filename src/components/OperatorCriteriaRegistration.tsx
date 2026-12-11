@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import OperatorCriteriaForm from "@/components/OperatorCriteriaForm";
 import type { OperatorCriteria, OperatorCriteriaFormValues } from "@/lib/operator-criteria";
-import { operatorKeyStorage } from "@/lib/operator-storage";
+import { operatorStorageKey } from "@/lib/operator-storage";
 
 export default function OperatorCriteriaRegistration() {
   const router = useRouter();
@@ -22,7 +22,7 @@ export default function OperatorCriteriaRegistration() {
       });
       if (!response.ok) throw new Error();
       const { id, accessKey } = await response.json();
-      localStorage.setItem(operatorKeyStorage(id), accessKey);
+      localStorage.setItem(operatorStorageKey(id), JSON.stringify({ name: form.name.trim(), accessKey }));
       router.push(`/comparativo?operador=${id}`);
     } catch {
       setError("Não foi possível salvar a ficha. Tente de novo.");

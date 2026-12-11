@@ -11,7 +11,7 @@ import {
   summarizeCriteria,
 } from "@/lib/comparison";
 import { applyOperatorCriteria, type OperatorCriteria } from "@/lib/operator-criteria";
-import { operatorKeyStorage } from "@/lib/operator-storage";
+import { listSavedOperators, operatorStorageKey, readSavedOperator } from "@/lib/operator-storage";
 import {
   recommendNextStep,
   type DataPoint,
@@ -205,7 +205,12 @@ export default function Comparison({ operatorId }: { operatorId?: string }) {
       return;
     }
     const { operator } = await response.json();
-    const key = localStorage.getItem(operatorKeyStorage(id));
+    const key = readSavedOperator(localStorage.getItem(operatorStorageKey(id)))?.accessKey ?? null;
+    setOperators((current) =>
+      current && !current.some((item) => item.id === id)
+        ? [...current, { id, name: operator.name }]
+        : current,
+    );
     const suggestion = suggestSites(available, operator.criteria);
     setCriteria(operator.criteria);
     setSuggested(suggestion);
@@ -231,17 +236,17 @@ export default function Comparison({ operatorId }: { operatorId?: string }) {
   }, []);
 
   useEffect(() => {
-    Promise.all([fetch("/api/operators"), fetch("/api/establishments")])
-      .then(async ([operatorsResponse, sitesResponse]) => {
-        if (!operatorsResponse.ok || !sitesResponse.ok) throw new Error();
-        const operatorsBody = await operatorsResponse.json();
+    fetch("/api/establishments")
+      .then(async (sitesResponse) => {
+        if (!sitesResponse.ok) throw new Error();
         const sitesBody = await sitesResponse.json();
+        const saved = listSavedOperators(Object.keys(localStorage), (key) => localStorage.getItem(key));
         const loaded: Site[] = sitesBody.establishments.map((item: Preview) => ({
           id: item.id,
           label: `Local ${item.letter} · ${item.title}`,
           passport: item.passport,
         }));
-        setOperators(operatorsBody.operators);
+        setOperators(saved.map(({ id, name }) => ({ id, name })));
         setSites(loaded);
         if (initialOperator) await loadOperator(initialOperator, loaded);
       })
@@ -338,8 +343,12 @@ export default function Comparison({ operatorId }: { operatorId?: string }) {
               <label htmlFor="operator" className="font-bold text-brand-purple">
                 Critérios de:
               </label>
+              <p id="operator-hint" className="text-xs text-mist/60">
+                A lista mostra os operadores cuja ficha foi salva neste navegador.
+              </p>
               <select
                 id="operator"
+                aria-describedby="operator-hint"
                 value={selectedOperator}
                 onChange={(e) => chooseOperator(e.target.value)}
                 className={`${controlClass} max-w-md`}

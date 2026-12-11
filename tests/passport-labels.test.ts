@@ -87,6 +87,10 @@ describe("passport-labels", () => {
     }
   });
 
+  it("eletropostos são os publicados na cidade", () => {
+    expect(fieldLabels("nearbyChargers")).toBe("Eletropostos publicados na cidade");
+  });
+
   it("formata valores sem confundir zero com ausência", () => {
     expect(formatPointValue(null)).toBe("Sem informação");
     expect(formatPointValue(0)).toBe("0");
